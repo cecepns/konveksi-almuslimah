@@ -9,7 +9,7 @@ import {
   Image as ImageIcon,
   Loader2,
   X,
-  Upload,
+  Eye,
 } from 'lucide-react';
 import { API_ENDPOINTS } from '@/utils/endpoints';
 import { getRequest, uploadRequest, deleteRequest, extractErrorMessage } from '@/utils/request';
@@ -28,6 +28,7 @@ import Pagination from '@/components/Pagination';
 import SelectDropdown from '@/components/SelectDropdown';
 import DatePickerInput from '@/components/DatePickerInput';
 import ReceiptModal from '@/components/ReceiptModal';
+import OrderDetailModal from '@/components/OrderDetailModal';
 import OrderItemsField, { createEmptyOrderItem } from '@/components/OrderItemsField';
 import UniformImageUploader from '@/components/UniformImageUploader';
 import { confirmDeleteToast } from '@/components/ConfirmToast';
@@ -55,8 +56,9 @@ export default function AdminOrdersPage({ settings }) {
   const [newImages, setNewImages] = useState([]);
   const [deletedImageIds, setDeletedImageIds] = useState([]);
 
-  // Thermal Receipt Modal
+  // Thermal Receipt & Detail Modal
   const [receiptOrder, setReceiptOrder] = useState(null);
+  const [detailOrder, setDetailOrder] = useState(null);
   const [items, setItems] = useState([createEmptyOrderItem()]);
 
   const [form, setForm] = useState({
@@ -356,21 +358,26 @@ export default function AdminOrdersPage({ settings }) {
                       </td>
                       <td className="px-4 py-3">
                         {order.images && order.images.length > 0 ? (
-                          <div className="flex items-center -space-x-2">
+                          <button
+                            type="button"
+                            onClick={() => setDetailOrder(order)}
+                            className="flex items-center -space-x-2 hover:opacity-90 transition"
+                            title="Klik untuk lihat semua foto & detail"
+                          >
                             {order.images.slice(0, 3).map((img) => (
                               <img
                                 key={img.id}
                                 src={getImageUrl(img.image_path)}
                                 alt="Seragam"
-                                className="w-9 h-9 rounded-lg object-cover border-2 border-white shadow-sm"
+                                className="w-9 h-9 rounded-full object-cover border-2 border-white shadow-sm shrink-0"
                               />
                             ))}
                             {order.images.length > 3 && (
-                              <span className="w-9 h-9 rounded-lg bg-slate-100 border-2 border-white text-[11px] font-bold flex items-center justify-center text-slate-600">
+                              <span className="w-9 h-9 rounded-full bg-brand-700 text-white border-2 border-white text-xs font-extrabold flex items-center justify-center shadow-sm shrink-0">
                                 +{order.images.length - 3}
                               </span>
                             )}
-                          </div>
+                          </button>
                         ) : (
                           <span className="inline-flex items-center gap-1 text-xs text-slate-400">
                             <ImageIcon className="w-3.5 h-3.5" /> 0
@@ -409,6 +416,14 @@ export default function AdminOrdersPage({ settings }) {
                         </span>
                       </td>
                       <td className="px-4 py-3 text-right whitespace-nowrap space-x-1.5">
+                        <button
+                          type="button"
+                          onClick={() => setDetailOrder(order)}
+                          className="p-2 rounded-lg bg-slate-100 text-slate-700 hover:bg-slate-200 transition"
+                          title="Lihat Detail Pesanan & Foto"
+                        >
+                          <Eye className="w-4 h-4" />
+                        </button>
                         <button
                           type="button"
                           onClick={() => setReceiptOrder(order)}
@@ -606,6 +621,14 @@ export default function AdminOrdersPage({ settings }) {
         onClose={() => setReceiptOrder(null)}
         order={receiptOrder}
         settings={settings}
+      />
+
+      <OrderDetailModal
+        isOpen={Boolean(detailOrder)}
+        onClose={() => setDetailOrder(null)}
+        order={detailOrder}
+        onPrint={(ord) => setReceiptOrder(ord)}
+        onEdit={(ord) => openEditModal(ord)}
       />
     </div>
   );
