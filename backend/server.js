@@ -81,6 +81,19 @@ const ensureOrderItemsTable = async () => {
         ('Atribut & Lainnya', 'Medali, pin, topi/peci, dan atribut sekolah')`
       );
     }
+
+    // Ensure materials has for_catalog and for_order columns
+    const [matCols] = await pool.query(
+      `SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS
+       WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'materials' AND COLUMN_NAME IN ('for_catalog', 'for_order')`
+    );
+    const colNames = matCols.map((c) => c.COLUMN_NAME);
+    if (!colNames.includes('for_catalog')) {
+      await pool.query('ALTER TABLE materials ADD COLUMN for_catalog TINYINT(1) NOT NULL DEFAULT 1');
+    }
+    if (!colNames.includes('for_order')) {
+      await pool.query('ALTER TABLE materials ADD COLUMN for_order TINYINT(1) NOT NULL DEFAULT 1');
+    }
   } catch (err) {
     console.error('Warning ensureOrderItemsTable:', err.message);
   }
@@ -466,6 +479,8 @@ app.get('/api/materials', async (req, res) => {
   try {
     const { page, limit, offset } = parsePagination(req.query);
     const search = sanitizeText(req.query.search);
+    const forCatalog = req.query.for_catalog;
+    const forOrder = req.query.for_order;
     const allowedSort = ['id', 'name', 'created_at'];
     const sortBy = allowedSort.includes(req.query.sortBy) ? req.query.sortBy : 'name';
     const sortOrder = req.query.sortOrder === 'DESC' ? 'DESC' : 'ASC';
@@ -475,6 +490,14 @@ app.get('/api/materials', async (req, res) => {
     if (search) {
       conditions.push('(name LIKE ? OR description LIKE ?)');
       params.push(`%${search}%`, `%${search}%`);
+    }
+    if (forCatalog !== undefined && forCatalog !== '') {
+      conditions.push('for_catalog = ?');
+      params.push(Number(forCatalog) ? 1 : 0);
+    }
+    if (forOrder !== undefined && forOrder !== '') {
+      conditions.push('for_order = ?');
+      params.push(Number(forOrder) ? 1 : 0);
     }
 
     const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
@@ -494,10 +517,15 @@ app.post('/api/materials', authenticateToken, async (req, res) => {
   try {
     const name = sanitizeText(req.body.name);
     const description = sanitizeText(req.body.description);
+    const for_catalog = req.body.for_catalog === 0 || req.body.for_catalog === '0' || req.body.for_catalog === false ? 0 : 1;
+    const for_order = req.body.for_order === 0 || req.body.for_order === '0' || req.body.for_order === false ? 0 : 1;
     if (!name) {
       return res.status(400).json({ success: false, message: 'Nama bahan wajib diisi.' });
     }
-    const [result] = await pool.query('INSERT INTO materials (name, description) VALUES (?, ?)', [name, description]);
+    const [result] = await pool.query(
+      'INSERT INTO materials (name, description, for_catalog, for_order) VALUES (?, ?, ?, ?)',
+      [name, description, for_catalog, for_order]
+    );
     const [created] = await pool.query('SELECT * FROM materials WHERE id = ?', [result.insertId]);
     res.status(201).json({ success: true, message: 'Jenis bahan berhasil ditambahkan.', data: created[0] });
   } catch (error) {
@@ -510,10 +538,15 @@ app.put('/api/materials/:id', authenticateToken, async (req, res) => {
     const id = parseInt(req.params.id, 10);
     const name = sanitizeText(req.body.name);
     const description = sanitizeText(req.body.description);
+    const for_catalog = req.body.for_catalog === 0 || req.body.for_catalog === '0' || req.body.for_catalog === false ? 0 : 1;
+    const for_order = req.body.for_order === 0 || req.body.for_order === '0' || req.body.for_order === false ? 0 : 1;
     if (!name) {
       return res.status(400).json({ success: false, message: 'Nama bahan wajib diisi.' });
     }
-    await pool.query('UPDATE materials SET name = ?, description = ? WHERE id = ?', [name, description, id]);
+    await pool.query(
+      'UPDATE materials SET name = ?, description = ?, for_catalog = ?, for_order = ? WHERE id = ?',
+      [name, description, for_catalog, for_order, id]
+    );
     const [updated] = await pool.query('SELECT * FROM materials WHERE id = ?', [id]);
     res.json({ success: true, message: 'Jenis bahan berhasil diperbarui.', data: updated[0] });
   } catch (error) {

@@ -71,7 +71,7 @@ export default function AdminOrdersPage({ settings }) {
   });
 
   useEffect(() => {
-    getRequest(API_ENDPOINTS.MATERIALS.LIST, { limit: 100 })
+    getRequest(API_ENDPOINTS.MATERIALS.LIST, { limit: 100, for_order: 1 })
       .then((res) => setMaterials((res.data || []).map((m) => ({ value: m.name, label: m.name }))))
       .catch(() => {});
     getRequest(API_ENDPOINTS.UNIFORM_TYPES.LIST, { limit: 100 })

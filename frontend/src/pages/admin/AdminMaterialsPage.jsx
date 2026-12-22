@@ -21,7 +21,7 @@ export default function AdminMaterialsPage() {
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState(null);
   const [saving, setSaving] = useState(false);
-  const [form, setForm] = useState({ name: '', description: '' });
+  const [form, setForm] = useState({ name: '', description: '', for_catalog: true, for_order: true });
 
   const fetchMaterials = useCallback(async () => {
     setLoading(true);
@@ -95,7 +95,7 @@ export default function AdminMaterialsPage() {
           type="button"
           onClick={() => {
             setEditing(null);
-            setForm({ name: '', description: '' });
+            setForm({ name: '', description: '', for_catalog: true, for_order: true });
             setModalOpen(true);
           }}
           className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-brand-700 text-white text-sm font-bold hover:bg-brand-800 transition"
@@ -133,6 +133,7 @@ export default function AdminMaterialsPage() {
                 <tr>
                   <th className="px-4 py-3 rounded-l-xl">Nama Bahan</th>
                   <th className="px-4 py-3">Keterangan</th>
+                  <th className="px-4 py-3">Target Tampil</th>
                   <th className="px-4 py-3 rounded-r-xl text-right">Aksi</th>
                 </tr>
               </thead>
@@ -141,12 +142,34 @@ export default function AdminMaterialsPage() {
                   <tr key={m.id} className="hover:bg-slate-50/70">
                     <td className="px-4 py-3 font-bold text-slate-900">{m.name}</td>
                     <td className="px-4 py-3 text-slate-600">{m.description || '-'}</td>
+                    <td className="px-4 py-3">
+                      <div className="flex flex-wrap gap-1.5">
+                        {Number(m.for_catalog) === 1 && (
+                          <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-blue-50 text-blue-700 border border-blue-200">
+                            Catalog Produk
+                          </span>
+                        )}
+                        {Number(m.for_order) === 1 && (
+                          <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-brand-800 border border-emerald-200">
+                            Pelanggan Tetap
+                          </span>
+                        )}
+                        {Number(m.for_catalog) !== 1 && Number(m.for_order) !== 1 && (
+                          <span className="text-xs text-slate-400">Disembunyikan</span>
+                        )}
+                      </div>
+                    </td>
                     <td className="px-4 py-3 text-right whitespace-nowrap space-x-1.5">
                       <button
                         type="button"
                         onClick={() => {
                           setEditing(m);
-                          setForm({ name: m.name, description: m.description || '' });
+                          setForm({
+                            name: m.name,
+                            description: m.description || '',
+                            for_catalog: Number(m.for_catalog) === 1,
+                            for_order: Number(m.for_order) === 1,
+                          });
                           setModalOpen(true);
                         }}
                         className="p-2 rounded-lg bg-blue-50 text-blue-700 hover:bg-blue-100"
@@ -206,6 +229,27 @@ export default function AdminMaterialsPage() {
               onChange={(e) => setForm({ ...form, description: e.target.value })}
               className="w-full px-3.5 py-2 text-sm border border-slate-300 rounded-xl"
             />
+          </div>
+          <div className="space-y-2 pt-1">
+            <label className="block text-xs font-bold text-slate-700">Tampilkan Jenis Bahan di:</label>
+            <label className="flex items-center gap-2 text-sm text-slate-700 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={form.for_catalog}
+                onChange={(e) => setForm({ ...form, for_catalog: e.target.checked })}
+                className="w-4 h-4 accent-brand-700 rounded"
+              />
+              Catalog Produk (Pelanggan Baru)
+            </label>
+            <label className="flex items-center gap-2 text-sm text-slate-700 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={form.for_order}
+                onChange={(e) => setForm({ ...form, for_order: e.target.checked })}
+                className="w-4 h-4 accent-brand-700 rounded"
+              />
+              Form Pesanan (Pelanggan Tetap & Admin)
+            </label>
           </div>
           <div className="flex justify-end gap-2 pt-2">
             <button

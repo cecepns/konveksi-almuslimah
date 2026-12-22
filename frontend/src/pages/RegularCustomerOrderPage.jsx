@@ -27,7 +27,7 @@ export default function RegularCustomerOrderPage({ settings }) {
   useEffect(() => {
     const fetchMaterials = async () => {
       try {
-        const res = await getRequest(API_ENDPOINTS.MATERIALS.LIST, { limit: 100 });
+        const res = await getRequest(API_ENDPOINTS.MATERIALS.LIST, { limit: 100, for_order: 1 });
         setMaterials((res.data || []).map((m) => ({ value: m.name, label: m.name })));
       } catch {
         setMaterials([
