@@ -300,11 +300,24 @@ export default function RegularCustomerOrderPage({ settings }) {
             </label>
             <SelectDropdown
               creatable
+              isClearable
               options={materials}
               value={form.material_type}
               onChange={(opt) => setForm({ ...form, material_type: opt ? opt.value : '' })}
-              placeholder="Pilih atau ketik jenis bahan..."
+              onCreateOption={(inputValue) => {
+                const clean = inputValue.trim();
+                if (!clean) return;
+                const newOption = { value: clean, label: clean };
+                setMaterials((prev) =>
+                  prev.some((m) => m.value.toLowerCase() === clean.toLowerCase()) ? prev : [newOption, ...prev]
+                );
+                setForm((prev) => ({ ...prev, material_type: clean }));
+              }}
+              placeholder="Pilih atau ketik bahan baru..."
             />
+            <p className="text-[11px] text-slate-500 mt-1">
+              Tidak ada di daftar? Ketik nama bahan lalu klik <strong>+ Tambah bahan</strong> atau tekan Enter.
+            </p>
           </div>
 
           <div>

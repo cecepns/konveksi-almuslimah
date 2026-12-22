@@ -39,6 +39,7 @@ export default function SelectDropdown({
   isSearchable = true,
   isDisabled = false,
   creatable = false,
+  onCreateOption,
   className = '',
 }) {
   const Component = creatable ? CreatableSelect : Select;
@@ -60,7 +61,13 @@ export default function SelectDropdown({
       isDisabled={isDisabled}
       styles={customStyles}
       menuPortalTarget={typeof document !== 'undefined' ? document.body : null}
-      formatCreateLabel={(inputValue) => `Gunakan "${inputValue}"`}
+      {...(creatable
+        ? {
+            createOptionPosition: 'first',
+            onCreateOption,
+            formatCreateLabel: (inputValue) => `+ Tambah bahan "${inputValue}"`,
+          }
+        : {})}
       noOptionsMessage={() => 'Data tidak ditemukan'}
     />
   );
