@@ -1,6 +1,7 @@
 import React, { useRef, useState } from 'react';
 import toast from 'react-hot-toast';
-import { Upload, RotateCw, RefreshCw, Trash2 } from 'lucide-react';
+import { Upload, RotateCw, RefreshCw, Trash2, Loader2 } from 'lucide-react';
+import { compressImageFile } from '@/utils/compressImage';
 
 const rotateImageFile = (file) =>
   new Promise((resolve, reject) => {
@@ -35,21 +36,29 @@ const rotateImageFile = (file) =>
 export default function UniformImageUploader({ images = [], onChange, maxFiles = 10 }) {
   const replaceInputRef = useRef(null);
   const [replaceIndex, setReplaceIndex] = useState(null);
+  const [compressing, setCompressing] = useState(false);
 
-  const handleFilesSelected = (e) => {
+  const handleFilesSelected = async (e) => {
     const files = Array.from(e.target.files || []);
+    e.target.value = '';
     if (!files.length) return;
     if (images.length + files.length > maxFiles) {
       toast.error(`Maksimal ${maxFiles} foto seragam per pesanan.`);
       return;
     }
-    const newItems = files.map((file) => ({
-      id: `${Date.now()}-${Math.random()}`,
-      file,
-      preview: URL.createObjectURL(file),
-    }));
-    onChange([...images, ...newItems]);
-    e.target.value = '';
+
+    setCompressing(true);
+    try {
+      const compressedFiles = await Promise.all(files.map((file) => compressImageFile(file)));
+      const newItems = compressedFiles.map((file) => ({
+        id: `${Date.now()}-${Math.random()}`,
+        file,
+        preview: URL.createObjectURL(file),
+      }));
+      onChange([...images, ...newItems]);
+    } finally {
+      setCompressing(false);
+    }
   };
 
   const handleRemoveImage = (idx) => {
@@ -78,22 +87,28 @@ export default function UniformImageUploader({ images = [], onChange, maxFiles =
     replaceInputRef.current?.click();
   };
 
-  const handleReplaceFileChange = (e) => {
-    const file = e.target.files?.[0];
-    if (!file || replaceIndex === null) return;
-    const newPreview = URL.createObjectURL(file);
-    onChange(
-      images.map((img, i) => {
-        if (i === replaceIndex) {
-          if (img.preview) URL.revokeObjectURL(img.preview);
-          return { ...img, file, preview: newPreview };
-        }
-        return img;
-      })
-    );
-    setReplaceIndex(null);
+  const handleReplaceFileChange = async (e) => {
+    const rawFile = e.target.files?.[0];
     e.target.value = '';
-    toast.success('Foto berhasil diganti');
+    if (!rawFile || replaceIndex === null) return;
+    setCompressing(true);
+    try {
+      const file = await compressImageFile(rawFile);
+      const newPreview = URL.createObjectURL(file);
+      onChange(
+        images.map((img, i) => {
+          if (i === replaceIndex) {
+            if (img.preview) URL.revokeObjectURL(img.preview);
+            return { ...img, file, preview: newPreview };
+          }
+          return img;
+        })
+      );
+      toast.success('Foto berhasil diganti & dikompres');
+    } finally {
+      setReplaceIndex(null);
+      setCompressing(false);
+    }
   };
 
   return (
@@ -108,10 +123,16 @@ export default function UniformImageUploader({ images = [], onChange, maxFiles =
       </div>
 
       <label className="flex flex-col items-center justify-center border-2 border-dashed border-brand-300 bg-brand-50/40 hover:bg-brand-50 rounded-2xl p-5 cursor-pointer transition">
-        <Upload className="w-7 h-7 text-brand-700 mb-1.5" />
-        <span className="text-sm font-bold text-brand-800">Klik untuk pilih foto seragam</span>
-        <span className="text-xs text-slate-500 mt-0.5">Format JPG, PNG, WEBP (Maks 5MB per foto)</span>
-        <input type="file" accept="image/*" multiple onChange={handleFilesSelected} className="hidden" />
+        {compressing ? (
+          <Loader2 className="w-7 h-7 text-brand-700 mb-1.5 animate-spin" />
+        ) : (
+          <Upload className="w-7 h-7 text-brand-700 mb-1.5" />
+        )}
+        <span className="text-sm font-bold text-brand-800">
+          {compressing ? 'Mengompres foto...' : 'Klik untuk pilih foto seragam'}
+        </span>
+        <span className="text-xs text-slate-500 mt-0.5">Otomatis dikompres agar upload cepat & ringan</span>
+        <input type="file" accept="image/*" multiple onChange={handleFilesSelected} disabled={compressing} className="hidden" />
       </label>
 
       <input ref={replaceInputRef} type="file" accept="image/*" onChange={handleReplaceFileChange} className="hidden" />

@@ -29,6 +29,7 @@ export const uploadRequest = async (url, formData, method = 'post') => {
     method,
     url,
     data: formData,
+    timeout: 120000,
     headers: { 'Content-Type': 'multipart/form-data' },
   });
   return response.data;

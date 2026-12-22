@@ -5,6 +5,7 @@ import 'react-quill-new/dist/quill.snow.css';
 import { Plus, Search, Edit3, Trash2, ShoppingBag, Loader2, Eye, EyeOff, Upload } from 'lucide-react';
 import { API_ENDPOINTS } from '@/utils/endpoints';
 import { getRequest, uploadRequest, deleteRequest, extractErrorMessage } from '@/utils/request';
+import { compressImageFile } from '@/utils/compressImage';
 import { formatRupiah, getImageUrl, PRODUCT_CATEGORIES } from '@/utils/formatters';
 import { useDebounce } from '@/hooks/useDebounce';
 import Modal from '@/components/Modal';
@@ -382,11 +383,12 @@ export default function AdminProductsPage() {
                 <input
                   type="file"
                   accept="image/*"
-                  onChange={(e) => {
-                    const file = e.target.files?.[0];
-                    if (file) {
-                      setImageFile(file);
-                      setImagePreview(URL.createObjectURL(file));
+                  onChange={async (e) => {
+                    const rawFile = e.target.files?.[0];
+                    if (rawFile) {
+                      const compressed = await compressImageFile(rawFile);
+                      setImageFile(compressed);
+                      setImagePreview(URL.createObjectURL(compressed));
                     }
                   }}
                   className="hidden"

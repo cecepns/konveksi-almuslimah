@@ -3,6 +3,7 @@ import toast from 'react-hot-toast';
 import { Plus, Search, Edit3, Trash2, Loader2, Upload } from 'lucide-react';
 import { API_ENDPOINTS } from '@/utils/endpoints';
 import { getRequest, uploadRequest, deleteRequest, extractErrorMessage } from '@/utils/request';
+import { compressImageFile } from '@/utils/compressImage';
 import { getImageUrl } from '@/utils/formatters';
 import { useDebounce } from '@/hooks/useDebounce';
 import Modal from '@/components/Modal';
@@ -327,11 +328,12 @@ export default function AdminBannersPage() {
               <input
                 type="file"
                 accept="image/*"
-                onChange={(e) => {
-                  const file = e.target.files?.[0];
-                  if (file) {
-                    setImageFile(file);
-                    setImagePreview(URL.createObjectURL(file));
+                onChange={async (e) => {
+                  const rawFile = e.target.files?.[0];
+                  if (rawFile) {
+                    const compressed = await compressImageFile(rawFile, { maxWidth: 1920, maxHeight: 1080, quality: 0.8 });
+                    setImageFile(compressed);
+                    setImagePreview(URL.createObjectURL(compressed));
                   }
                 }}
                 className="hidden"
