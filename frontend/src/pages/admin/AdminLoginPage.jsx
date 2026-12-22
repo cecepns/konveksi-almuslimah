@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
-import { Lock, Mail, Loader2, ArrowLeft, Eye, EyeOff, Download, Smartphone, CheckCircle2 } from 'lucide-react';
+import { Lock, Mail, Loader2, ArrowLeft, Eye, EyeOff, Download, Smartphone, X } from 'lucide-react';
 import { API_ENDPOINTS } from '@/utils/endpoints';
 import { postRequest, extractErrorMessage } from '@/utils/request';
 import { usePWAInstall } from '@/hooks/usePWAInstall';
@@ -111,41 +111,44 @@ export default function AdminLoginPage() {
           </button>
         </form>
 
-        <div className="pt-2 border-t border-slate-100 space-y-3">
-          {!isInstalled ? (
-            <div className="space-y-2">
+        <div className="pt-2 text-center border-t border-slate-100">
+          <Link to="/" className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-brand-700">
+            <ArrowLeft className="w-3.5 h-3.5" /> Kembali ke Halaman Utama
+          </Link>
+        </div>
+      </div>
+
+      {/* Floating Install Aplikasi Button */}
+      {!isInstalled && (
+        <div className="fixed bottom-5 right-5 z-40 flex flex-col items-end gap-2">
+          {showIOSGuide && (
+            <div className="max-w-xs bg-white text-slate-700 p-3.5 rounded-2xl shadow-xl border border-slate-200 text-xs flex items-start gap-2.5">
+              <Smartphone className="w-4 h-4 text-brand-700 shrink-0 mt-0.5" />
+              <span className="flex-1">
+                Di Safari iPhone/iPad: tap ikon <strong>Share (kotak panah atas)</strong> lalu pilih{' '}
+                <strong>Add to Home Screen</strong>.
+              </span>
               <button
                 type="button"
-                onClick={handleInstallPWA}
-                className="w-full inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-emerald-50 text-brand-800 border border-emerald-200 hover:bg-emerald-100 font-semibold text-xs transition"
+                onClick={() => setShowIOSGuide(false)}
+                className="text-slate-400 hover:text-slate-700"
+                aria-label="Tutup panduan"
               >
-                <Download className="w-4 h-4" />
-                Install Aplikasi (PWA)
+                <X className="w-3.5 h-3.5" />
               </button>
-              {showIOSGuide && (
-                <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-[11px] text-slate-600 flex items-start gap-2">
-                  <Smartphone className="w-4 h-4 text-brand-700 shrink-0 mt-0.5" />
-                  <span>
-                    Di Safari iPhone/iPad: tap ikon <strong>Share (kotak panah atas)</strong> lalu pilih{' '}
-                    <strong>Add to Home Screen</strong>.
-                  </span>
-                </div>
-              )}
-            </div>
-          ) : (
-            <div className="flex items-center justify-center gap-1.5 text-xs font-semibold text-emerald-700">
-              <CheckCircle2 className="w-4 h-4" />
-              Aplikasi sudah terinstall di perangkat
             </div>
           )}
 
-          <div className="text-center">
-            <Link to="/" className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-brand-700">
-              <ArrowLeft className="w-3.5 h-3.5" /> Kembali ke Halaman Utama
-            </Link>
-          </div>
+          <button
+            type="button"
+            onClick={handleInstallPWA}
+            className="inline-flex items-center gap-2 px-4 py-3 rounded-full bg-white text-brand-800 font-bold text-xs sm:text-sm shadow-xl border border-emerald-200 hover:bg-emerald-50 hover:scale-105 transition-all duration-200"
+          >
+            <Download className="w-4 h-4 text-brand-700" />
+            Install Aplikasi
+          </button>
         </div>
-      </div>
+      )}
     </div>
   );
 }
