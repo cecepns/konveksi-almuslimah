@@ -19,6 +19,7 @@ import {
   getImageUrl,
   getStatusBadge,
   ORDER_STATUS_OPTIONS,
+  UNIFORM_TYPE_OPTIONS,
   toISODate,
 } from '@/utils/formatters';
 import { useDebounce } from '@/hooks/useDebounce';
@@ -28,12 +29,14 @@ import SelectDropdown from '@/components/SelectDropdown';
 import DatePickerInput from '@/components/DatePickerInput';
 import ReceiptModal from '@/components/ReceiptModal';
 import OrderItemsField, { createEmptyOrderItem } from '@/components/OrderItemsField';
+import UniformImageUploader from '@/components/UniformImageUploader';
 import { confirmDeleteToast } from '@/components/ConfirmToast';
 import { TableSkeleton, EmptyState } from '@/components/LoadingSkeleton';
 
 export default function AdminOrdersPage({ settings }) {
   const [orders, setOrders] = useState([]);
   const [materials, setMaterials] = useState([]);
+  const [uniformTypes, setUniformTypes] = useState(UNIFORM_TYPE_OPTIONS);
   const [loading, setLoading] = useState(true);
   const [page, setPage] = useState(1);
   const [limit, setLimit] = useState(10);
@@ -71,6 +74,13 @@ export default function AdminOrdersPage({ settings }) {
     getRequest(API_ENDPOINTS.MATERIALS.LIST, { limit: 100 })
       .then((res) => setMaterials((res.data || []).map((m) => ({ value: m.name, label: m.name }))))
       .catch(() => {});
+    getRequest(API_ENDPOINTS.UNIFORM_TYPES.LIST, { limit: 100 })
+      .then((res) => {
+        if (res.data && res.data.length > 0) {
+          setUniformTypes(res.data.map((u) => ({ value: u.name, label: u.name })));
+        }
+      })
+      .catch(() => {});
   }, []);
 
   const fetchOrders = useCallback(async () => {
@@ -99,6 +109,7 @@ export default function AdminOrdersPage({ settings }) {
 
   const openCreateModal = () => {
     setEditingOrder(null);
+    newImages.forEach((img) => img.preview && URL.revokeObjectURL(img.preview));
     setNewImages([]);
     setDeletedImageIds([]);
     setItems([createEmptyOrderItem()]);
@@ -117,6 +128,7 @@ export default function AdminOrdersPage({ settings }) {
 
   const openEditModal = (order) => {
     setEditingOrder(order);
+    newImages.forEach((img) => img.preview && URL.revokeObjectURL(img.preview));
     setNewImages([]);
     setDeletedImageIds([]);
     const existingItems =
@@ -170,6 +182,13 @@ export default function AdminOrdersPage({ settings }) {
     );
   };
 
+  const handleAddUniformTypeOption = (newName) => {
+    const newOption = { value: newName, label: newName };
+    setUniformTypes((prev) =>
+      prev.some((u) => u.value.toLowerCase() === newName.toLowerCase()) ? prev : [newOption, ...prev]
+    );
+  };
+
   const handleSave = async (e) => {
     e.preventDefault();
     if (!form.school_name || !form.customer_name || !form.phone || !form.address) {
@@ -200,7 +219,7 @@ export default function AdminOrdersPage({ settings }) {
       if (deletedImageIds.length > 0) {
         fd.append('deletedImageIds', JSON.stringify(deletedImageIds));
       }
-      newImages.forEach((file) => fd.append('images', file));
+      newImages.forEach((img) => fd.append('images', img.file || img));
 
       if (editingOrder) {
         await uploadRequest(API_ENDPOINTS.ORDERS.UPDATE(editingOrder.id), fd, 'put');
@@ -528,42 +547,38 @@ export default function AdminOrdersPage({ settings }) {
             items={items}
             onChange={handleItemsChange}
             materials={materials}
+            uniformTypes={uniformTypes}
             onCreateMaterial={handleAddMaterialOption}
+            onCreateUniformType={handleAddUniformTypeOption}
             isAdmin={true}
           />
 
           {/* Existing & New Images */}
-          <div className="space-y-2">
-            <label className="block text-xs font-bold text-slate-700">Foto Seragam</label>
+          <div className="space-y-3">
             {editingOrder?.images?.length > 0 && (
-              <div className="flex flex-wrap gap-2">
-                {editingOrder.images
-                  .filter((img) => !deletedImageIds.includes(img.id))
-                  .map((img) => (
-                    <div key={img.id} className="relative w-20 h-20 rounded-xl overflow-hidden border border-slate-200">
-                      <img src={getImageUrl(img.image_path)} alt="Seragam" className="w-full h-full object-cover" />
-                      <button
-                        type="button"
-                        onClick={() => setDeletedImageIds((prev) => [...prev, img.id])}
-                        className="absolute top-1 right-1 p-0.5 rounded-full bg-rose-600 text-white"
-                      >
-                        <X className="w-3 h-3" />
-                      </button>
-                    </div>
-                  ))}
+              <div className="space-y-1.5">
+                <label className="block text-xs font-bold text-slate-700">Foto Seragam Tersimpan</label>
+                <div className="flex flex-wrap gap-2">
+                  {editingOrder.images
+                    .filter((img) => !deletedImageIds.includes(img.id))
+                    .map((img) => (
+                      <div key={img.id} className="relative w-20 h-20 rounded-xl overflow-hidden border border-slate-200">
+                        <img src={getImageUrl(img.image_path)} alt="Seragam" className="w-full h-full object-cover" />
+                        <button
+                          type="button"
+                          onClick={() => setDeletedImageIds((prev) => [...prev, img.id])}
+                          className="absolute top-1 right-1 p-0.5 rounded-full bg-rose-600 text-white"
+                          title="Hapus foto tersimpan"
+                        >
+                          <X className="w-3 h-3" />
+                        </button>
+                      </div>
+                    ))}
+                </div>
               </div>
             )}
 
-            <label className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border border-dashed border-brand-400 bg-brand-50/50 text-brand-800 text-xs font-semibold cursor-pointer hover:bg-brand-50">
-              <Upload className="w-4 h-4" /> Tambah Foto Seragam ({newImages.length} dipilih)
-              <input
-                type="file"
-                multiple
-                accept="image/*"
-                onChange={(e) => setNewImages((prev) => [...prev, ...Array.from(e.target.files || [])])}
-                className="hidden"
-              />
-            </label>
+            <UniformImageUploader images={newImages} onChange={setNewImages} maxFiles={10} />
           </div>
 
           <div className="flex justify-end gap-2.5 pt-3 border-t border-slate-100">

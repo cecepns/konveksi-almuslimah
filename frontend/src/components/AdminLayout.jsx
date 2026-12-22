@@ -6,6 +6,7 @@ import {
   ShoppingBag,
   Image as ImageIcon,
   Layers,
+  Shirt,
   FileSpreadsheet,
   Settings,
   LogOut,
@@ -43,6 +44,7 @@ export default function AdminLayout() {
     { to: '/admin/products', label: 'Produk Katalog', icon: ShoppingBag },
     { to: '/admin/banners', label: 'Manajemen Banner', icon: ImageIcon },
     { to: '/admin/materials', label: 'Jenis Bahan', icon: Layers },
+    { to: '/admin/uniform-types', label: 'Jenis Seragam', icon: Shirt },
     { to: '/admin/reports', label: 'Laporan & Excel', icon: FileSpreadsheet },
     { to: '/admin/settings', label: 'Pengaturan Toko', icon: Settings },
   ];

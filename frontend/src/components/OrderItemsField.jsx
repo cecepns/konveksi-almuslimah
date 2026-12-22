@@ -15,7 +15,9 @@ export default function OrderItemsField({
   items = [],
   onChange,
   materials = [],
+  uniformTypes = UNIFORM_TYPE_OPTIONS,
   onCreateMaterial,
+  onCreateUniformType,
   isAdmin = false,
 }) {
   const updateItem = (index, patch) => {
@@ -84,9 +86,15 @@ export default function OrderItemsField({
                   <label className="block text-xs font-semibold text-slate-700 mb-1">Jenis Seragam *</label>
                   <SelectDropdown
                     creatable
-                    options={UNIFORM_TYPE_OPTIONS}
+                    options={uniformTypes.length > 0 ? uniformTypes : UNIFORM_TYPE_OPTIONS}
                     value={item.uniform_type}
                     onChange={(opt) => updateItem(index, { uniform_type: opt ? opt.value : '' })}
+                    onCreateOption={(inputValue) => {
+                      const clean = inputValue.trim();
+                      if (!clean) return;
+                      if (onCreateUniformType) onCreateUniformType(clean);
+                      updateItem(index, { uniform_type: clean });
+                    }}
                     placeholder="Pilih jenis seragam..."
                   />
                 </div>

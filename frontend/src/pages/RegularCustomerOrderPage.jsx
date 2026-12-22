@@ -1,59 +1,19 @@
-import React, { useEffect, useState, useRef } from 'react';
+import React, { useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
-import {
-  Upload,
-  Trash2,
-  RotateCw,
-  RefreshCw,
-  CheckCircle2,
-  Loader2,
-  ClipboardList,
-  Lock,
-} from 'lucide-react';
+import { CheckCircle2, Loader2, ClipboardList, Lock } from 'lucide-react';
 import WhatsAppIcon from '@/components/WhatsAppIcon';
 import { API_ENDPOINTS } from '@/utils/endpoints';
 import { getRequest, uploadRequest, extractErrorMessage } from '@/utils/request';
-import { buildWhatsAppUrl } from '@/utils/formatters';
+import { buildWhatsAppUrl, UNIFORM_TYPE_OPTIONS } from '@/utils/formatters';
 import OrderItemsField, { createEmptyOrderItem } from '@/components/OrderItemsField';
-
-const rotateImageFile = (file) =>
-  new Promise((resolve, reject) => {
-    const img = new Image();
-    const objectUrl = URL.createObjectURL(file);
-    img.onload = () => {
-      const canvas = document.createElement('canvas');
-      canvas.width = img.height;
-      canvas.height = img.width;
-      const ctx = canvas.getContext('2d');
-      ctx.translate(canvas.width / 2, canvas.height / 2);
-      ctx.rotate((90 * Math.PI) / 180);
-      ctx.drawImage(img, -img.width / 2, -img.height / 2);
-      URL.revokeObjectURL(objectUrl);
-      canvas.toBlob(
-        (blob) => {
-          if (!blob) return reject(new Error('Gagal memproses gambar'));
-          const rotatedFile = new File([blob], file.name, { type: file.type || 'image/jpeg' });
-          resolve(rotatedFile);
-        },
-        file.type || 'image/jpeg',
-        0.92
-      );
-    };
-    img.onerror = () => {
-      URL.revokeObjectURL(objectUrl);
-      reject(new Error('Gagal memuat gambar'));
-    };
-    img.src = objectUrl;
-  });
+import UniformImageUploader from '@/components/UniformImageUploader';
 
 export default function RegularCustomerOrderPage({ settings }) {
   const [materials, setMaterials] = useState([]);
+  const [uniformTypes, setUniformTypes] = useState(UNIFORM_TYPE_OPTIONS);
   const [submitting, setSubmitting] = useState(false);
   const [createdOrder, setCreatedOrder] = useState(null);
   const [images, setImages] = useState([]); // { id, file, preview }
-  const replaceInputRef = useRef(null);
-  const [replaceIndex, setReplaceIndex] = useState(null);
-
   const [items, setItems] = useState([createEmptyOrderItem()]);
 
   const [form, setForm] = useState({
@@ -80,80 +40,39 @@ export default function RegularCustomerOrderPage({ settings }) {
       }
     };
     fetchMaterials();
+    getRequest(API_ENDPOINTS.UNIFORM_TYPES.LIST, { limit: 100 })
+      .then((res) => {
+        if (res.data && res.data.length > 0) {
+          setUniformTypes(res.data.map((u) => ({ value: u.name, label: u.name })));
+        }
+      })
+      .catch(() => {});
   }, []);
 
   useEffect(() => {
     return () => {
       images.forEach((img) => URL.revokeObjectURL(img.preview));
     };
-  }, []);
-
-  const handleFilesSelected = (e) => {
-    const files = Array.from(e.target.files || []);
-    if (!files.length) return;
-    if (images.length + files.length > 10) {
-      toast.error('Maksimal 10 foto seragam per pesanan.');
-      return;
-    }
-    const newItems = files.map((file) => ({
-      id: `${Date.now()}-${Math.random()}`,
-      file,
-      preview: URL.createObjectURL(file),
-    }));
-    setImages((prev) => [...prev, ...newItems]);
-    e.target.value = '';
-  };
-
-  const handleRemoveImage = (idx) => {
-    setImages((prev) => {
-      const target = prev[idx];
-      if (target) URL.revokeObjectURL(target.preview);
-      return prev.filter((_, i) => i !== idx);
-    });
-  };
-
-  const handleRotateImage = async (idx) => {
-    try {
-      const item = images[idx];
-      const rotatedFile = await rotateImageFile(item.file);
-      const newPreview = URL.createObjectURL(rotatedFile);
-      URL.revokeObjectURL(item.preview);
-      setImages((prev) =>
-        prev.map((img, i) => (i === idx ? { ...img, file: rotatedFile, preview: newPreview } : img))
-      );
-      toast.success('Foto berhasil diputar 90°');
-    } catch {
-      toast.error('Gagal memutar foto.');
-    }
-  };
-
-  const triggerReplaceImage = (idx) => {
-    setReplaceIndex(idx);
-    replaceInputRef.current?.click();
-  };
-
-  const handleReplaceFileChange = (e) => {
-    const file = e.target.files?.[0];
-    if (!file || replaceIndex === null) return;
-    const newPreview = URL.createObjectURL(file);
-    setImages((prev) =>
-      prev.map((img, i) => {
-        if (i === replaceIndex) {
-          URL.revokeObjectURL(img.preview);
-          return { ...img, file, preview: newPreview };
+    getRequest(API_ENDPOINTS.UNIFORM_TYPES.LIST, { limit: 100 })
+      .then((res) => {
+        if (res.data && res.data.length > 0) {
+          setUniformTypes(res.data.map((u) => ({ value: u.name, label: u.name })));
         }
-        return img;
       })
-    );
-    setReplaceIndex(null);
-    e.target.value = '';
-    toast.success('Foto berhasil diganti');
-  };
+      .catch(() => {});
+  }, []);
 
   const handleAddMaterialOption = (newName) => {
     const newOption = { value: newName, label: newName };
     setMaterials((prev) =>
       prev.some((m) => m.value.toLowerCase() === newName.toLowerCase()) ? prev : [newOption, ...prev]
+    );
+  };
+
+  const handleAddUniformTypeOption = (newName) => {
+    const newOption = { value: newName, label: newName };
+    setUniformTypes((prev) =>
+      prev.some((u) => u.value.toLowerCase() === newName.toLowerCase()) ? prev : [newOption, ...prev]
     );
   };
 
@@ -347,7 +266,9 @@ export default function RegularCustomerOrderPage({ settings }) {
           items={items}
           onChange={setItems}
           materials={materials}
+          uniformTypes={uniformTypes}
           onCreateMaterial={handleAddMaterialOption}
+          onCreateUniformType={handleAddUniformTypeOption}
           isAdmin={false}
         />
 
@@ -371,74 +292,7 @@ export default function RegularCustomerOrderPage({ settings }) {
         </div>
 
         {/* Multi-image upload with preview, rotate (edit), replace, and delete */}
-        <div className="space-y-3">
-          <div className="flex items-center justify-between">
-            <label className="block text-sm font-semibold text-slate-700">
-              Foto Seragam (Bisa upload lebih dari 1, edit/putar atau hapus sebelum kirim)
-            </label>
-            <span className="text-xs text-slate-500">{images.length}/10 foto</span>
-          </div>
-
-          <label className="flex flex-col items-center justify-center border-2 border-dashed border-brand-300 bg-brand-50/40 hover:bg-brand-50 rounded-2xl p-6 cursor-pointer transition">
-            <Upload className="w-8 h-8 text-brand-700 mb-2" />
-            <span className="text-sm font-bold text-brand-800">Klik untuk pilih foto seragam</span>
-            <span className="text-xs text-slate-500 mt-1">Format JPG, PNG, WEBP (Maks 5MB per foto)</span>
-            <input
-              type="file"
-              accept="image/*"
-              multiple
-              onChange={handleFilesSelected}
-              className="hidden"
-            />
-          </label>
-
-          <input
-            ref={replaceInputRef}
-            type="file"
-            accept="image/*"
-            onChange={handleReplaceFileChange}
-            className="hidden"
-          />
-
-          {images.length > 0 && (
-            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4 pt-2">
-              {images.map((img, idx) => (
-                <div
-                  key={img.id}
-                  className="relative group rounded-xl border border-slate-200 bg-slate-50 overflow-hidden shadow-sm"
-                >
-                  <img src={img.preview} alt={`Preview ${idx + 1}`} className="w-full h-32 object-cover" />
-                  <div className="p-2 flex items-center justify-between gap-1 bg-white border-t border-slate-100">
-                    <button
-                      type="button"
-                      onClick={() => handleRotateImage(idx)}
-                      className="flex-1 inline-flex items-center justify-center gap-1 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-100 rounded-lg transition"
-                      title="Putar Foto 90°"
-                    >
-                      <RotateCw className="w-3.5 h-3.5" /> Putar
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => triggerReplaceImage(idx)}
-                      className="flex-1 inline-flex items-center justify-center gap-1 py-1 text-[11px] font-semibold text-brand-700 hover:bg-brand-50 rounded-lg transition"
-                      title="Ganti Foto"
-                    >
-                      <RefreshCw className="w-3.5 h-3.5" /> Ganti
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleRemoveImage(idx)}
-                      className="p-1 text-rose-600 hover:bg-rose-50 rounded-lg transition"
-                      title="Hapus Foto"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
+        <UniformImageUploader images={images} onChange={setImages} maxFiles={10} />
 
         <div className="pt-2">
           <button

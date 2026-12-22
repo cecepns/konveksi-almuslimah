@@ -16,6 +16,7 @@ import AdminOrdersPage from '@/pages/admin/AdminOrdersPage';
 import AdminProductsPage from '@/pages/admin/AdminProductsPage';
 import AdminBannersPage from '@/pages/admin/AdminBannersPage';
 import AdminMaterialsPage from '@/pages/admin/AdminMaterialsPage';
+import AdminUniformTypesPage from '@/pages/admin/AdminUniformTypesPage';
 import AdminReportsPage from '@/pages/admin/AdminReportsPage';
 import AdminSettingsPage from '@/pages/admin/AdminSettingsPage';
 
@@ -89,6 +90,7 @@ export default function App() {
           <Route path="/admin/products" element={<AdminProductsPage />} />
           <Route path="/admin/banners" element={<AdminBannersPage />} />
           <Route path="/admin/materials" element={<AdminMaterialsPage />} />
+          <Route path="/admin/uniform-types" element={<AdminUniformTypesPage />} />
           <Route path="/admin/reports" element={<AdminReportsPage settings={settings} />} />
           <Route path="/admin/settings" element={<AdminSettingsPage onSettingsUpdated={setSettings} />} />
         </Route>
