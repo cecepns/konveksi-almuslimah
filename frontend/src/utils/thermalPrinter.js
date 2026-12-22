@@ -7,7 +7,7 @@ export const buildThermalReceiptBytes = (order, settings = {}) => {
   const address = settings.address || 'Aik Darek, Kec. Batukliang, Lombok Tengah';
   const phone = settings.whatsapp || '083129083854';
 
-  const result = encoder
+  let chain = encoder
     .initialize()
     .codepage('cp437')
     .align('center')
@@ -25,9 +25,26 @@ export const buildThermalReceiptBytes = (order, settings = {}) => {
     .line(`Sekolah  : ${order.school_name}`)
     .line(`Pemesan  : ${order.customer_name}`)
     .line(`No HP    : ${order.phone}`)
-    .line(`Bahan    : ${order.material_type}`)
-    .line(`Jumlah   : ${order.quantity} pcs`)
-    .line(`Harga/pc : ${order.unit_price ? formatRupiah(order.unit_price) : 'Admin'}`)
+    .line('--------------------------------');
+
+  if (order.items && order.items.length > 0) {
+    order.items.forEach((it) => {
+      chain = chain
+        .bold(true)
+        .line(it.uniform_type)
+        .bold(false)
+        .line(`Bahan: ${(it.materials || []).join(', ')}`)
+        .line(`${it.quantity} pcs x ${it.unit_price ? formatRupiah(it.unit_price) : 'Admin'}`)
+        .line(`Subtotal: ${it.subtotal ? formatRupiah(it.subtotal) : '-'}`);
+    });
+  } else {
+    chain = chain
+      .line(`Bahan    : ${order.material_type}`)
+      .line(`Jumlah   : ${order.quantity} pcs`)
+      .line(`Harga/pc : ${order.unit_price ? formatRupiah(order.unit_price) : 'Admin'}`);
+  }
+
+  const result = chain
     .line('--------------------------------')
     .bold(true)
     .line(`TOTAL    : ${order.total_price ? formatRupiah(order.total_price) : 'Menunggu Admin'}`)

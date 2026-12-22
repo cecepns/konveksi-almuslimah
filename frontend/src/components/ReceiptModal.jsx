@@ -66,16 +66,37 @@ export default function ReceiptModal({ isOpen, onClose, order, settings }) {
             <p>
               <span className="text-slate-500">No. HP :</span> {order.phone}
             </p>
-            <p>
-              <span className="text-slate-500">Bahan  :</span> {order.material_type}
-            </p>
-            <div className="flex justify-between pt-1">
-              <span>Jumlah</span>
-              <span>{order.quantity} pcs</span>
-            </div>
-            <div className="flex justify-between">
-              <span>Harga Satuan</span>
-              <span>{order.unit_price ? formatRupiah(order.unit_price) : 'Diisi Admin'}</span>
+            <div className="pt-1 border-t border-dashed border-slate-300 space-y-1.5">
+              {order.items && order.items.length > 0 ? (
+                order.items.map((it, idx) => (
+                  <div key={idx} className="space-y-0.5">
+                    <p className="font-bold text-slate-900">{it.uniform_type}</p>
+                    <p className="text-[11px] text-slate-600">Bahan: {(it.materials || []).join(', ')}</p>
+                    <div className="flex justify-between text-[11px]">
+                      <span>
+                        {it.quantity} pcs × {it.unit_price ? formatRupiah(it.unit_price) : 'Admin'}
+                      </span>
+                      <span className="font-semibold">
+                        {it.subtotal ? formatRupiah(it.subtotal) : '-'}
+                      </span>
+                    </div>
+                  </div>
+                ))
+              ) : (
+                <>
+                  <p>
+                    <span className="text-slate-500">Bahan  :</span> {order.material_type}
+                  </p>
+                  <div className="flex justify-between pt-1">
+                    <span>Jumlah</span>
+                    <span>{order.quantity} pcs</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span>Harga Satuan</span>
+                    <span>{order.unit_price ? formatRupiah(order.unit_price) : 'Diisi Admin'}</span>
+                  </div>
+                </>
+              )}
             </div>
           </div>
 

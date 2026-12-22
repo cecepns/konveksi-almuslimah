@@ -75,3 +75,14 @@ export const PRODUCT_CATEGORIES = [
   { value: 'Atribut & Medali', label: 'Atribut Sekolah, Medali & Pin' },
   { value: 'Lainnya', label: 'Lainnya' },
 ];
+
+export const UNIFORM_TYPE_OPTIONS = [
+  { value: 'Seragam Sekolah', label: 'Seragam Sekolah' },
+  { value: 'Seragam Olahraga', label: 'Seragam Olahraga' },
+  { value: 'Seragam Muslim', label: 'Seragam Muslim' },
+  { value: 'Toga Wisuda', label: 'Toga Wisuda' },
+  { value: 'Pakaian Dinas (PDH)', label: 'Pakaian Dinas (PDH)' },
+  { value: 'Manasik Haji Anak', label: 'Manasik Haji Anak' },
+  { value: 'Jas Anak', label: 'Jas Anak' },
+  { value: 'Atribut & Lainnya', label: 'Atribut & Lainnya' },
+];

@@ -43,7 +43,27 @@ const pool = mysql.createPool({
   dateStrings: true,
 });
 
-// Multer Secure Upload Configuration
+// Auto-ensure order_items table exists for multi-uniform orders
+const ensureOrderItemsTable = async () => {
+  try {
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS order_items (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        order_id INT NOT NULL,
+        uniform_type VARCHAR(150) NOT NULL,
+        materials TEXT NOT NULL,
+        quantity INT NOT NULL DEFAULT 1,
+        unit_price DECIMAL(12,2) DEFAULT NULL,
+        subtotal DECIMAL(12,2) DEFAULT NULL,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        CONSTRAINT fk_order_items_order FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE CASCADE
+      )
+    `);
+  } catch (err) {
+    console.error('Warning ensureOrderItemsTable:', err.message);
+  }
+};
+ensureOrderItemsTable();
 const storage = multer.diskStorage({
   destination: (req, file, cb) => cb(null, UPLOAD_DIR),
   filename: (req, file, cb) => {
@@ -690,6 +710,95 @@ app.get('/api/orders/summary', authenticateToken, async (req, res) => {
   }
 });
 
+// Helper: Parse & normalize order items (multiple seragam + multiple bahan per order)
+const parseMaterialsList = (val) => {
+  if (Array.isArray(val)) return val.map((v) => sanitizeText(String(v))).filter(Boolean);
+  if (typeof val === 'string') {
+    const trimmed = val.trim();
+    if (!trimmed) return [];
+    if (trimmed.startsWith('[')) {
+      try {
+        const parsed = JSON.parse(trimmed);
+        if (Array.isArray(parsed)) return parsed.map((v) => sanitizeText(String(v))).filter(Boolean);
+      } catch (_) {
+        // fallback below
+      }
+    }
+    return trimmed.split(',').map((s) => s.trim()).filter(Boolean);
+  }
+  return [];
+};
+
+const normalizeOrderItems = (rawItems, fallback = {}) => {
+  let parsed = rawItems;
+  if (typeof rawItems === 'string' && rawItems.trim()) {
+    try {
+      parsed = JSON.parse(rawItems);
+    } catch (_) {
+      parsed = null;
+    }
+  }
+
+  if (Array.isArray(parsed) && parsed.length > 0) {
+    return parsed
+      .map((item) => {
+        const uniform_type = sanitizeText(item.uniform_type) || 'Seragam';
+        const materials = parseMaterialsList(item.materials);
+        const quantity = Math.max(1, parseInt(item.quantity, 10) || 1);
+        const unit_price =
+          item.unit_price !== undefined && item.unit_price !== '' && item.unit_price !== null
+            ? parseFloat(item.unit_price)
+            : null;
+        const subtotal =
+          item.subtotal !== undefined && item.subtotal !== '' && item.subtotal !== null
+            ? parseFloat(item.subtotal)
+            : unit_price !== null
+            ? unit_price * quantity
+            : null;
+        return { uniform_type, materials, quantity, unit_price, subtotal };
+      })
+      .filter((item) => item.materials.length > 0);
+  }
+
+  const fbMaterials = parseMaterialsList(fallback.material_type);
+  if (fbMaterials.length > 0) {
+    const qty = Math.max(1, parseInt(fallback.quantity, 10) || 1);
+    const up =
+      fallback.unit_price !== undefined && fallback.unit_price !== '' && fallback.unit_price !== null
+        ? parseFloat(fallback.unit_price)
+        : null;
+    return [
+      {
+        uniform_type: sanitizeText(fallback.uniform_type) || 'Seragam',
+        materials: fbMaterials,
+        quantity: qty,
+        unit_price: up,
+        subtotal: up !== null ? up * qty : null,
+      },
+    ];
+  }
+
+  return [];
+};
+
+const summarizeOrderItems = (items) => {
+  const totalQuantity = items.reduce((sum, it) => sum + Number(it.quantity || 0), 0);
+  const pricedItems = items.filter((it) => it.subtotal !== null && !Number.isNaN(Number(it.subtotal)));
+  const totalPrice = pricedItems.length > 0 ? pricedItems.reduce((sum, it) => sum + Number(it.subtotal), 0) : null;
+  const firstUnitPrice = items.length === 1 && items[0].unit_price !== null ? items[0].unit_price : null;
+  const summaryMaterial = items
+    .map((it) => `${it.uniform_type} (${it.materials.join(', ')})`)
+    .join('; ')
+    .slice(0, 150);
+
+  return { totalQuantity, totalPrice, firstUnitPrice, summaryMaterial };
+};
+
+const formatOrderItemRow = (row) => ({
+  ...row,
+  materials: parseMaterialsList(row.materials),
+});
+
 app.get('/api/orders', authenticateToken, async (req, res) => {
   try {
     const { page, limit, offset } = parsePagination(req.query);
@@ -707,8 +816,10 @@ app.get('/api/orders', authenticateToken, async (req, res) => {
     const params = [];
 
     if (search) {
-      conditions.push('(order_code LIKE ? OR school_name LIKE ? OR customer_name LIKE ? OR material_type LIKE ? OR phone LIKE ?)');
-      params.push(`%${search}%`, `%${search}%`, `%${search}%`, `%${search}%`, `%${search}%`);
+      conditions.push(
+        '(order_code LIKE ? OR school_name LIKE ? OR customer_name LIKE ? OR material_type LIKE ? OR phone LIKE ? OR EXISTS (SELECT 1 FROM order_items oi WHERE oi.order_id = orders.id AND (oi.uniform_type LIKE ? OR oi.materials LIKE ?)))'
+      );
+      params.push(`%${search}%`, `%${search}%`, `%${search}%`, `%${search}%`, `%${search}%`, `%${search}%`, `%${search}%`);
     }
     if (status) {
       conditions.push('status = ?');
@@ -736,17 +847,24 @@ app.get('/api/orders', authenticateToken, async (req, res) => {
 
     if (orders.length > 0) {
       const orderIds = orders.map((o) => o.id);
-      const [images] = await pool.query(
-        'SELECT * FROM order_images WHERE order_id IN (?) ORDER BY id ASC',
-        [orderIds]
-      );
+      const [images] = await pool.query('SELECT * FROM order_images WHERE order_id IN (?) ORDER BY id ASC', [orderIds]);
+      const [items] = await pool.query('SELECT * FROM order_items WHERE order_id IN (?) ORDER BY id ASC', [orderIds]);
+
       const imageMap = {};
       for (const img of images) {
         if (!imageMap[img.order_id]) imageMap[img.order_id] = [];
         imageMap[img.order_id].push(img);
       }
+
+      const itemMap = {};
+      for (const it of items) {
+        if (!itemMap[it.order_id]) itemMap[it.order_id] = [];
+        itemMap[it.order_id].push(formatOrderItemRow(it));
+      }
+
       for (const order of orders) {
         order.images = imageMap[order.id] || [];
+        order.items = itemMap[order.id] || [];
       }
     }
 
@@ -764,7 +882,8 @@ app.get('/api/orders/:id', authenticateToken, async (req, res) => {
       return res.status(404).json({ success: false, message: 'Pesanan tidak ditemukan.' });
     }
     const [images] = await pool.query('SELECT * FROM order_images WHERE order_id = ? ORDER BY id ASC', [id]);
-    res.json({ success: true, data: { ...rows[0], images } });
+    const [items] = await pool.query('SELECT * FROM order_items WHERE order_id = ? ORDER BY id ASC', [id]);
+    res.json({ success: true, data: { ...rows[0], images, items: items.map(formatOrderItemRow) } });
   } catch (error) {
     res.status(500).json({ success: false, message: 'Gagal memuat detail pesanan.', error: error.message });
   }
@@ -776,38 +895,66 @@ app.post('/api/orders', upload.array('images', 10), async (req, res) => {
   try {
     const school_name = sanitizeText(req.body.school_name);
     const customer_name = sanitizeText(req.body.customer_name);
-    const material_type = sanitizeText(req.body.material_type);
-    const quantity = parseInt(req.body.quantity, 10) || 0;
     const phone = sanitizeText(req.body.phone);
     const address = sanitizeText(req.body.address);
     const notes = sanitizeText(req.body.notes);
     const order_date = sanitizeText(req.body.order_date) || new Date().toISOString().slice(0, 10);
 
-    // Optional admin fields
-    const unit_price = req.body.unit_price !== undefined && req.body.unit_price !== '' ? parseFloat(req.body.unit_price) : null;
-    const total_price = req.body.total_price !== undefined && req.body.total_price !== ''
-      ? parseFloat(req.body.total_price)
-      : (unit_price !== null ? unit_price * quantity : null);
-    const allowedStatuses = ['pending', 'confirmed', 'production', 'completed', 'cancelled'];
-    const status = allowedStatuses.includes(req.body.status) ? req.body.status : 'pending';
+    const items = normalizeOrderItems(req.body.items, {
+      material_type: req.body.material_type,
+      quantity: req.body.quantity,
+      unit_price: req.body.unit_price,
+    });
 
-    if (!school_name || !customer_name || !material_type || quantity < 1 || !phone || !address) {
+    if (!school_name || !customer_name || items.length === 0 || !phone || !address) {
       if (req.files) req.files.forEach((f) => removeUploadedFile(f.filename));
       return res.status(400).json({
         success: false,
-        message: 'Nama sekolah, nama pemesan, jenis bahan, jumlah pesanan, nomor HP, dan alamat wajib diisi.',
+        message: 'Nama sekolah, nama pemesan, minimal 1 item seragam beserta bahannya, nomor HP, dan alamat wajib diisi.',
       });
     }
+
+    const { totalQuantity, totalPrice, firstUnitPrice, summaryMaterial } = summarizeOrderItems(items);
+    const finalTotalPrice =
+      req.body.total_price !== undefined && req.body.total_price !== '' ? parseFloat(req.body.total_price) : totalPrice;
+    const allowedStatuses = ['pending', 'confirmed', 'production', 'completed', 'cancelled'];
+    const status = allowedStatuses.includes(req.body.status) ? req.body.status : 'pending';
 
     await conn.beginTransaction();
     const order_code = generateOrderCode();
     const [result] = await conn.query(
       `INSERT INTO orders (order_code, school_name, customer_name, material_type, quantity, unit_price, total_price, phone, address, notes, status, order_date)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      [order_code, school_name, customer_name, material_type, quantity, unit_price, total_price, phone, address, notes, status, order_date]
+      [
+        order_code,
+        school_name,
+        customer_name,
+        summaryMaterial,
+        totalQuantity,
+        firstUnitPrice,
+        finalTotalPrice,
+        phone,
+        address,
+        notes,
+        status,
+        order_date,
+      ]
     );
 
     const orderId = result.insertId;
+    const itemValues = items.map((it) => [
+      orderId,
+      it.uniform_type,
+      JSON.stringify(it.materials),
+      it.quantity,
+      it.unit_price,
+      it.subtotal,
+    ]);
+    await conn.query(
+      'INSERT INTO order_items (order_id, uniform_type, materials, quantity, unit_price, subtotal) VALUES ?',
+      [itemValues]
+    );
+
     if (req.files && req.files.length > 0) {
       const imageValues = req.files.map((file) => [orderId, `/uploads/${file.filename}`, file.originalname]);
       await conn.query('INSERT INTO order_images (order_id, image_path, caption) VALUES ?', [imageValues]);
@@ -817,11 +964,12 @@ app.post('/api/orders', upload.array('images', 10), async (req, res) => {
 
     const [created] = await pool.query('SELECT * FROM orders WHERE id = ?', [orderId]);
     const [images] = await pool.query('SELECT * FROM order_images WHERE order_id = ?', [orderId]);
+    const [createdItems] = await pool.query('SELECT * FROM order_items WHERE order_id = ?', [orderId]);
 
     res.status(201).json({
       success: true,
       message: 'Pesanan berhasil dikirim! Kode pesanan Anda: ' + order_code,
-      data: { ...created[0], images },
+      data: { ...created[0], images, items: createdItems.map(formatOrderItemRow) },
     });
   } catch (error) {
     await conn.rollback();
@@ -845,19 +993,39 @@ app.put('/api/orders/:id', authenticateToken, upload.array('images', 10), async 
     const current = existing[0];
     const school_name = req.body.school_name !== undefined ? sanitizeText(req.body.school_name) : current.school_name;
     const customer_name = req.body.customer_name !== undefined ? sanitizeText(req.body.customer_name) : current.customer_name;
-    const material_type = req.body.material_type !== undefined ? sanitizeText(req.body.material_type) : current.material_type;
-    const quantity = req.body.quantity !== undefined ? (parseInt(req.body.quantity, 10) || current.quantity) : current.quantity;
     const phone = req.body.phone !== undefined ? sanitizeText(req.body.phone) : current.phone;
     const address = req.body.address !== undefined ? sanitizeText(req.body.address) : current.address;
     const notes = req.body.notes !== undefined ? sanitizeText(req.body.notes) : current.notes;
     const order_date = req.body.order_date !== undefined ? sanitizeText(req.body.order_date) : current.order_date;
 
-    const unit_price = req.body.unit_price !== undefined
-      ? (req.body.unit_price === '' || req.body.unit_price === null ? null : parseFloat(req.body.unit_price))
-      : current.unit_price;
-    const total_price = req.body.total_price !== undefined
-      ? (req.body.total_price === '' || req.body.total_price === null ? null : parseFloat(req.body.total_price))
-      : (unit_price !== null ? unit_price * quantity : current.total_price);
+    const items = req.body.items !== undefined ? normalizeOrderItems(req.body.items) : null;
+
+    let material_type = req.body.material_type !== undefined ? sanitizeText(req.body.material_type) : current.material_type;
+    let quantity = req.body.quantity !== undefined ? (parseInt(req.body.quantity, 10) || current.quantity) : current.quantity;
+    let unit_price =
+      req.body.unit_price !== undefined
+        ? req.body.unit_price === '' || req.body.unit_price === null
+          ? null
+          : parseFloat(req.body.unit_price)
+        : current.unit_price;
+    let total_price =
+      req.body.total_price !== undefined
+        ? req.body.total_price === '' || req.body.total_price === null
+          ? null
+          : parseFloat(req.body.total_price)
+        : unit_price !== null
+        ? unit_price * quantity
+        : current.total_price;
+
+    if (items && items.length > 0) {
+      const summary = summarizeOrderItems(items);
+      material_type = summary.summaryMaterial;
+      quantity = summary.totalQuantity;
+      unit_price = summary.firstUnitPrice;
+      if (req.body.total_price === undefined || req.body.total_price === '') {
+        total_price = summary.totalPrice;
+      }
+    }
 
     const allowedStatuses = ['pending', 'confirmed', 'production', 'completed', 'cancelled'];
     const status = allowedStatuses.includes(req.body.status) ? req.body.status : current.status;
@@ -870,6 +1038,22 @@ app.put('/api/orders/:id', authenticateToken, upload.array('images', 10), async 
        WHERE id = ?`,
       [school_name, customer_name, material_type, quantity, unit_price, total_price, phone, address, notes, status, order_date, id]
     );
+
+    if (items && items.length > 0) {
+      await conn.query('DELETE FROM order_items WHERE order_id = ?', [id]);
+      const itemValues = items.map((it) => [
+        id,
+        it.uniform_type,
+        JSON.stringify(it.materials),
+        it.quantity,
+        it.unit_price,
+        it.subtotal,
+      ]);
+      await conn.query(
+        'INSERT INTO order_items (order_id, uniform_type, materials, quantity, unit_price, subtotal) VALUES ?',
+        [itemValues]
+      );
+    }
 
     // Optional deletion of existing images
     if (req.body.deletedImageIds) {
@@ -900,7 +1084,12 @@ app.put('/api/orders/:id', authenticateToken, upload.array('images', 10), async 
 
     const [updated] = await pool.query('SELECT * FROM orders WHERE id = ?', [id]);
     const [images] = await pool.query('SELECT * FROM order_images WHERE order_id = ? ORDER BY id ASC', [id]);
-    res.json({ success: true, message: 'Pesanan berhasil diperbarui.', data: { ...updated[0], images } });
+    const [updatedItems] = await pool.query('SELECT * FROM order_items WHERE order_id = ? ORDER BY id ASC', [id]);
+    res.json({
+      success: true,
+      message: 'Pesanan berhasil diperbarui.',
+      data: { ...updated[0], images, items: updatedItems.map(formatOrderItemRow) },
+    });
   } catch (error) {
     await conn.rollback();
     if (req.files) req.files.forEach((f) => removeUploadedFile(f.filename));

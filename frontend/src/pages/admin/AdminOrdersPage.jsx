@@ -27,6 +27,7 @@ import Pagination from '@/components/Pagination';
 import SelectDropdown from '@/components/SelectDropdown';
 import DatePickerInput from '@/components/DatePickerInput';
 import ReceiptModal from '@/components/ReceiptModal';
+import OrderItemsField, { createEmptyOrderItem } from '@/components/OrderItemsField';
 import { confirmDeleteToast } from '@/components/ConfirmToast';
 import { TableSkeleton, EmptyState } from '@/components/LoadingSkeleton';
 
@@ -53,13 +54,11 @@ export default function AdminOrdersPage({ settings }) {
 
   // Thermal Receipt Modal
   const [receiptOrder, setReceiptOrder] = useState(null);
+  const [items, setItems] = useState([createEmptyOrderItem()]);
 
   const [form, setForm] = useState({
     school_name: '',
     customer_name: '',
-    material_type: '',
-    quantity: 1,
-    unit_price: '',
     total_price: '',
     phone: '',
     address: '',
@@ -102,12 +101,10 @@ export default function AdminOrdersPage({ settings }) {
     setEditingOrder(null);
     setNewImages([]);
     setDeletedImageIds([]);
+    setItems([createEmptyOrderItem()]);
     setForm({
       school_name: '',
       customer_name: '',
-      material_type: '',
-      quantity: 1,
-      unit_price: '',
       total_price: '',
       phone: '',
       address: '',
@@ -122,12 +119,28 @@ export default function AdminOrdersPage({ settings }) {
     setEditingOrder(order);
     setNewImages([]);
     setDeletedImageIds([]);
+    const existingItems =
+      order.items && order.items.length > 0
+        ? order.items.map((it) => ({
+            id: it.id || `${Date.now()}-${Math.random()}`,
+            uniform_type: it.uniform_type || 'Seragam',
+            materials: Array.isArray(it.materials) ? it.materials : [],
+            quantity: it.quantity || 1,
+            unit_price: it.unit_price !== null && it.unit_price !== undefined ? String(it.unit_price) : '',
+          }))
+        : [
+            {
+              id: `${Date.now()}`,
+              uniform_type: 'Seragam',
+              materials: order.material_type ? [order.material_type] : [],
+              quantity: order.quantity || 1,
+              unit_price: order.unit_price !== null && order.unit_price !== undefined ? String(order.unit_price) : '',
+            },
+          ];
+    setItems(existingItems);
     setForm({
       school_name: order.school_name || '',
       customer_name: order.customer_name || '',
-      material_type: order.material_type || '',
-      quantity: order.quantity || 1,
-      unit_price: order.unit_price !== null ? String(order.unit_price) : '',
       total_price: order.total_price !== null ? String(order.total_price) : '',
       phone: order.phone || '',
       address: order.address || '',
@@ -138,20 +151,37 @@ export default function AdminOrdersPage({ settings }) {
     setModalOpen(true);
   };
 
-  const handleUnitPriceOrQtyChange = (field, val) => {
-    const updated = { ...form, [field]: val };
-    const qty = Number(updated.quantity || 0);
-    const unit = Number(updated.unit_price || 0);
-    if (updated.unit_price !== '' && qty > 0) {
-      updated.total_price = String(qty * unit);
+  const handleItemsChange = (updatedItems) => {
+    setItems(updatedItems);
+    const hasPrice = updatedItems.some((it) => it.unit_price !== '' && it.unit_price !== null);
+    if (hasPrice) {
+      const sum = updatedItems.reduce(
+        (acc, it) => acc + (it.unit_price !== '' ? Number(it.unit_price || 0) * Number(it.quantity || 0) : 0),
+        0
+      );
+      setForm((prev) => ({ ...prev, total_price: String(sum) }));
     }
-    setForm(updated);
+  };
+
+  const handleAddMaterialOption = (newName) => {
+    const newOption = { value: newName, label: newName };
+    setMaterials((prev) =>
+      prev.some((m) => m.value.toLowerCase() === newName.toLowerCase()) ? prev : [newOption, ...prev]
+    );
   };
 
   const handleSave = async (e) => {
     e.preventDefault();
-    if (!form.school_name || !form.customer_name || !form.material_type || !form.quantity || !form.phone || !form.address) {
-      toast.error('Mohon lengkapi semua field wajib.');
+    if (!form.school_name || !form.customer_name || !form.phone || !form.address) {
+      toast.error('Mohon lengkapi nama sekolah, pemesan, nomor HP, dan alamat.');
+      return;
+    }
+
+    const invalidItem = items.find(
+      (it) => !it.uniform_type || !Array.isArray(it.materials) || it.materials.length === 0 || Number(it.quantity) < 1
+    );
+    if (invalidItem) {
+      toast.error('Setiap item seragam wajib memiliki jenis seragam, minimal 1 bahan, dan jumlah minimal 1.');
       return;
     }
 
@@ -160,9 +190,7 @@ export default function AdminOrdersPage({ settings }) {
       const fd = new FormData();
       fd.append('school_name', form.school_name);
       fd.append('customer_name', form.customer_name);
-      fd.append('material_type', form.material_type);
-      fd.append('quantity', String(form.quantity));
-      fd.append('unit_price', form.unit_price);
+      fd.append('items', JSON.stringify(items));
       fd.append('total_price', form.total_price);
       fd.append('phone', form.phone);
       fd.append('address', form.address);
@@ -331,8 +359,22 @@ export default function AdminOrdersPage({ settings }) {
                         )}
                       </td>
                       <td className="px-4 py-3">
-                        <p className="font-medium text-slate-800">{order.material_type}</p>
-                        <p className="text-xs text-slate-500">{order.quantity} pcs</p>
+                        {order.items && order.items.length > 0 ? (
+                          <div className="space-y-1">
+                            {order.items.map((it, idx) => (
+                              <div key={idx} className="text-xs">
+                                <span className="font-semibold text-slate-800">{it.uniform_type}</span>{' '}
+                                <span className="text-slate-500">({(it.materials || []).join(', ')})</span>{' '}
+                                <span className="font-bold text-brand-700">× {it.quantity}</span>
+                              </div>
+                            ))}
+                          </div>
+                        ) : (
+                          <>
+                            <p className="font-medium text-slate-800">{order.material_type}</p>
+                            <p className="text-xs text-slate-500">{order.quantity} pcs</p>
+                          </>
+                        )}
                       </td>
                       <td className="px-4 py-3 whitespace-nowrap">
                         <p className="font-bold text-slate-900">
@@ -424,44 +466,13 @@ export default function AdminOrdersPage({ settings }) {
               />
             </div>
             <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1">Jenis Bahan *</label>
-              <SelectDropdown
-                creatable
-                options={materials}
-                value={form.material_type}
-                onChange={(opt) => setForm({ ...form, material_type: opt ? opt.value : '' })}
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1">Jumlah Pesanan (Pcs) *</label>
-              <input
-                type="number"
-                min="1"
-                required
-                value={form.quantity}
-                onChange={(e) => handleUnitPriceOrQtyChange('quantity', e.target.value)}
-                className="w-full px-3.5 py-2 text-sm border border-slate-300 rounded-xl focus:border-brand-600 focus:outline-none"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-bold text-brand-800 mb-1">Harga Satuan (Rp) — Diisi Admin</label>
-              <input
-                type="number"
-                min="0"
-                value={form.unit_price}
-                onChange={(e) => handleUnitPriceOrQtyChange('unit_price', e.target.value)}
-                placeholder="Contoh: 125000"
-                className="w-full px-3.5 py-2 text-sm border border-brand-300 bg-brand-50/30 rounded-xl focus:border-brand-600 focus:outline-none"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-bold text-brand-800 mb-1">Total Harga Barang (Rp) — Diisi Admin</label>
+              <label className="block text-xs font-bold text-brand-800 mb-1">Total Harga Barang (Rp) — Otomatis / Edit Admin</label>
               <input
                 type="number"
                 min="0"
                 value={form.total_price}
                 onChange={(e) => setForm({ ...form, total_price: e.target.value })}
-                placeholder="Otomatis / edit manual"
+                placeholder="Otomatis dari subtotal item"
                 className="w-full px-3.5 py-2 text-sm border border-brand-300 bg-brand-50/30 rounded-xl focus:border-brand-600 focus:outline-none font-bold"
               />
             </div>
@@ -512,6 +523,14 @@ export default function AdminOrdersPage({ settings }) {
               className="w-full px-3.5 py-2 text-sm border border-slate-300 rounded-xl focus:border-brand-600 focus:outline-none"
             />
           </div>
+
+          <OrderItemsField
+            items={items}
+            onChange={handleItemsChange}
+            materials={materials}
+            onCreateMaterial={handleAddMaterialOption}
+            isAdmin={true}
+          />
 
           {/* Existing & New Images */}
           <div className="space-y-2">

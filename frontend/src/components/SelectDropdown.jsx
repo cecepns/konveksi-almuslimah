@@ -27,6 +27,26 @@ const customStyles = {
     cursor: 'pointer',
   }),
   menuPortal: (base) => ({ ...base, zIndex: 9999 }),
+  multiValue: (base) => ({
+    ...base,
+    backgroundColor: '#ecfdf5',
+    borderRadius: '0.5rem',
+    border: '1px solid #a7f3d0',
+  }),
+  multiValueLabel: (base) => ({
+    ...base,
+    color: '#065f46',
+    fontWeight: 600,
+    fontSize: '0.75rem',
+  }),
+  multiValueRemove: (base) => ({
+    ...base,
+    color: '#047857',
+    '&:hover': {
+      backgroundColor: '#d1fae5',
+      color: '#064e3b',
+    },
+  }),
   placeholder: (base) => ({ ...base, color: '#94a3b8' }),
 };
 
@@ -38,16 +58,22 @@ export default function SelectDropdown({
   isClearable = false,
   isSearchable = true,
   isDisabled = false,
+  isMulti = false,
   creatable = false,
   onCreateOption,
   className = '',
 }) {
   const Component = creatable ? CreatableSelect : Select;
 
-  const selectedOption =
-    typeof value === 'string' || typeof value === 'number'
-      ? options.find((opt) => opt.value === value) || (value ? { value, label: String(value) } : null)
-      : value;
+  const selectedOption = isMulti
+    ? (Array.isArray(value) ? value : []).map((v) =>
+        typeof v === 'string' || typeof v === 'number'
+          ? options.find((opt) => opt.value === v) || { value: v, label: String(v) }
+          : v
+      )
+    : typeof value === 'string' || typeof value === 'number'
+    ? options.find((opt) => opt.value === value) || (value ? { value, label: String(value) } : null)
+    : value;
 
   return (
     <Component
@@ -59,6 +85,7 @@ export default function SelectDropdown({
       isClearable={isClearable}
       isSearchable={isSearchable}
       isDisabled={isDisabled}
+      isMulti={isMulti}
       styles={customStyles}
       menuPortalTarget={typeof document !== 'undefined' ? document.body : null}
       {...(creatable

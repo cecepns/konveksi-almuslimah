@@ -82,7 +82,20 @@ CREATE TABLE IF NOT EXISTS orders (
   updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
 );
 
--- 7. Order Images (Foto Seragam Multiple per Order)
+-- 7. Order Items (Multiple Seragam & Multiple Bahan per Order)
+CREATE TABLE IF NOT EXISTS order_items (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  order_id INT NOT NULL,
+  uniform_type VARCHAR(150) NOT NULL,
+  materials TEXT NOT NULL,
+  quantity INT NOT NULL DEFAULT 1,
+  unit_price DECIMAL(12,2) DEFAULT NULL,
+  subtotal DECIMAL(12,2) DEFAULT NULL,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT fk_order_items_order FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE CASCADE
+);
+
+-- 8. Order Images (Foto Seragam Multiple per Order)
 CREATE TABLE IF NOT EXISTS order_images (
   id INT AUTO_INCREMENT PRIMARY KEY,
   order_id INT NOT NULL,
@@ -139,3 +152,9 @@ INSERT INTO orders (order_code, school_name, customer_name, material_type, quant
 ('ORD-202612-001', 'SDN 1 Aik Darek', 'Bpk. Ahmad Fauzi', 'Nagata Drill', 120, 125000, 15000000, '081917223344', 'Desa Aik Darek, Kec. Batukliang, Lombok Tengah', 'Seragam batik & merah putih kelas 1', 'production', '2026-12-10'),
 ('ORD-202612-002', 'MTs Al-Ikhlas Batukliang', 'Ibu Siti Aminah', 'Oxford', 85, 130000, 11050000, '085239887766', 'Batukliang, Lombok Tengah', 'Include bordir badge sekolah', 'confirmed', '2026-12-15'),
 ('ORD-202612-003', 'TK Pertiwi Lombok Tengah', 'Ibu Hj. Fatimah', 'Katun Combed 24s', 60, NULL, NULL, '087864112233', 'Praya, Lombok Tengah', 'Seragam olahraga & paket manasik haji', 'pending', '2026-12-20');
+
+-- Sample Order Items
+INSERT INTO order_items (order_id, uniform_type, materials, quantity, unit_price, subtotal) VALUES
+(1, 'Seragam Sekolah', '["Nagata Drill","Oxford"]', 120, 125000, 15000000),
+(2, 'Seragam Sekolah', '["Oxford"]', 85, 130000, 11050000),
+(3, 'Seragam Olahraga', '["Katun Combed 24s","Lotto / Diadora"]', 60, NULL, NULL);

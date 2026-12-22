@@ -14,7 +14,7 @@ import WhatsAppIcon from '@/components/WhatsAppIcon';
 import { API_ENDPOINTS } from '@/utils/endpoints';
 import { getRequest, uploadRequest, extractErrorMessage } from '@/utils/request';
 import { buildWhatsAppUrl } from '@/utils/formatters';
-import SelectDropdown from '@/components/SelectDropdown';
+import OrderItemsField, { createEmptyOrderItem } from '@/components/OrderItemsField';
 
 const rotateImageFile = (file) =>
   new Promise((resolve, reject) => {
@@ -54,11 +54,11 @@ export default function RegularCustomerOrderPage({ settings }) {
   const replaceInputRef = useRef(null);
   const [replaceIndex, setReplaceIndex] = useState(null);
 
+  const [items, setItems] = useState([createEmptyOrderItem()]);
+
   const [form, setForm] = useState({
     school_name: '',
     customer_name: '',
-    material_type: '',
-    quantity: '',
     phone: '',
     address: '',
     notes: '',
@@ -150,14 +150,25 @@ export default function RegularCustomerOrderPage({ settings }) {
     toast.success('Foto berhasil diganti');
   };
 
+  const handleAddMaterialOption = (newName) => {
+    const newOption = { value: newName, label: newName };
+    setMaterials((prev) =>
+      prev.some((m) => m.value.toLowerCase() === newName.toLowerCase()) ? prev : [newOption, ...prev]
+    );
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!form.school_name.trim() || !form.customer_name.trim() || !form.material_type || !form.quantity || !form.phone.trim() || !form.address.trim()) {
-      toast.error('Mohon lengkapi seluruh field wajib.');
+    if (!form.school_name.trim() || !form.customer_name.trim() || !form.phone.trim() || !form.address.trim()) {
+      toast.error('Nama sekolah, nama pemesan, nomor HP, dan alamat wajib diisi.');
       return;
     }
-    if (Number(form.quantity) < 1) {
-      toast.error('Jumlah pesanan minimal 1 pcs.');
+
+    const invalidItem = items.find(
+      (it) => !it.uniform_type || !Array.isArray(it.materials) || it.materials.length === 0 || Number(it.quantity) < 1
+    );
+    if (invalidItem) {
+      toast.error('Setiap item seragam wajib memiliki jenis seragam, minimal 1 jenis bahan, dan jumlah minimal 1 pcs.');
       return;
     }
 
@@ -166,8 +177,7 @@ export default function RegularCustomerOrderPage({ settings }) {
       const fd = new FormData();
       fd.append('school_name', form.school_name.trim());
       fd.append('customer_name', form.customer_name.trim());
-      fd.append('material_type', form.material_type);
-      fd.append('quantity', String(form.quantity));
+      fd.append('items', JSON.stringify(items));
       fd.append('phone', form.phone.trim());
       fd.append('address', form.address.trim());
       if (form.notes.trim()) fd.append('notes', form.notes.trim());
@@ -178,11 +188,10 @@ export default function RegularCustomerOrderPage({ settings }) {
       setCreatedOrder(res.data);
       images.forEach((img) => URL.revokeObjectURL(img.preview));
       setImages([]);
+      setItems([createEmptyOrderItem()]);
       setForm({
         school_name: '',
         customer_name: '',
-        material_type: '',
-        quantity: '',
         phone: '',
         address: '',
         notes: '',
@@ -195,7 +204,14 @@ export default function RegularCustomerOrderPage({ settings }) {
   };
 
   if (createdOrder) {
-    const waText = `Halo Admin Konveksi Almuslimah, saya baru saja mengirim pesanan Pelanggan Tetap:\nKode Order: *${createdOrder.order_code}*\nSekolah: ${createdOrder.school_name}\nPemesan: ${createdOrder.customer_name}\nBahan: ${createdOrder.material_type}\nJumlah: ${createdOrder.quantity} pcs\nMohon konfirmasi harga satuan & totalnya. Terima kasih.`;
+    const itemsSummary =
+      createdOrder.items && createdOrder.items.length > 0
+        ? createdOrder.items
+            .map((it) => `- ${it.uniform_type} (${(it.materials || []).join(', ')}) x ${it.quantity} pcs`)
+            .join('\n')
+        : `- ${createdOrder.material_type} x ${createdOrder.quantity} pcs`;
+
+    const waText = `Halo Admin Konveksi Almuslimah, saya baru saja mengirim pesanan Pelanggan Tetap:\nKode Order: *${createdOrder.order_code}*\nSekolah: ${createdOrder.school_name}\nPemesan: ${createdOrder.customer_name}\nRincian Pesanan:\n${itemsSummary}\nMohon konfirmasi harga satuan & totalnya. Terima kasih.`;
 
     return (
       <div className="max-w-2xl mx-auto px-4 py-12">
@@ -221,11 +237,16 @@ export default function RegularCustomerOrderPage({ settings }) {
               <span className="text-slate-500">Pemesan</span>
               <span className="font-semibold text-slate-800">{createdOrder.customer_name}</span>
             </div>
-            <div className="flex justify-between">
-              <span className="text-slate-500">Bahan & Jumlah</span>
-              <span className="font-semibold text-slate-800">
-                {createdOrder.material_type} ({createdOrder.quantity} pcs)
-              </span>
+            <div className="pt-1 border-t border-slate-200 space-y-1">
+              <span className="text-slate-500 text-xs font-semibold">Rincian Seragam ({createdOrder.quantity} pcs total):</span>
+              {(createdOrder.items || []).map((it, idx) => (
+                <div key={idx} className="flex justify-between text-xs">
+                  <span className="font-semibold text-slate-800">
+                    {it.uniform_type} ({(it.materials || []).join(', ')})
+                  </span>
+                  <span className="text-slate-700">{it.quantity} pcs</span>
+                </div>
+              ))}
             </div>
           </div>
 
@@ -296,67 +317,6 @@ export default function RegularCustomerOrderPage({ settings }) {
 
           <div>
             <label className="block text-sm font-semibold text-slate-700 mb-1.5">
-              Jenis Bahan (Nama Bahan) <span className="text-rose-500">*</span>
-            </label>
-            <SelectDropdown
-              creatable
-              isClearable
-              options={materials}
-              value={form.material_type}
-              onChange={(opt) => setForm({ ...form, material_type: opt ? opt.value : '' })}
-              onCreateOption={(inputValue) => {
-                const clean = inputValue.trim();
-                if (!clean) return;
-                const newOption = { value: clean, label: clean };
-                setMaterials((prev) =>
-                  prev.some((m) => m.value.toLowerCase() === clean.toLowerCase()) ? prev : [newOption, ...prev]
-                );
-                setForm((prev) => ({ ...prev, material_type: clean }));
-              }}
-              placeholder="Pilih atau ketik bahan baru..."
-            />
-            <p className="text-[11px] text-slate-500 mt-1">
-              Tidak ada di daftar? Ketik nama bahan lalu klik <strong>+ Tambah bahan</strong> atau tekan Enter.
-            </p>
-          </div>
-
-          <div>
-            <label className="block text-sm font-semibold text-slate-700 mb-1.5">
-              Jumlah Pesanan (Pcs) <span className="text-rose-500">*</span>
-            </label>
-            <input
-              type="number"
-              min="1"
-              required
-              value={form.quantity}
-              onChange={(e) => setForm({ ...form, quantity: e.target.value })}
-              placeholder="Contoh: 120"
-              className="w-full px-4 py-2.5 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-600/20 focus:border-brand-600"
-            />
-          </div>
-
-          <div>
-            <label className="block text-sm font-semibold text-slate-700 mb-1.5">
-              Harga Satuan
-            </label>
-            <div className="flex items-center gap-2 px-4 py-2.5 text-sm bg-slate-100 border border-slate-200 rounded-xl text-slate-500">
-              <Lock className="w-4 h-4 shrink-0" />
-              <span>Diisi oleh Admin Konveksi</span>
-            </div>
-          </div>
-
-          <div>
-            <label className="block text-sm font-semibold text-slate-700 mb-1.5">
-              Total Harga Barang
-            </label>
-            <div className="flex items-center gap-2 px-4 py-2.5 text-sm bg-slate-100 border border-slate-200 rounded-xl text-slate-500">
-              <Lock className="w-4 h-4 shrink-0" />
-              <span>Diisi oleh Admin Konveksi</span>
-            </div>
-          </div>
-
-          <div>
-            <label className="block text-sm font-semibold text-slate-700 mb-1.5">
               Nomor HP / WhatsApp <span className="text-rose-500">*</span>
             </label>
             <input
@@ -381,6 +341,19 @@ export default function RegularCustomerOrderPage({ settings }) {
               className="w-full px-4 py-2.5 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-600/20 focus:border-brand-600"
             />
           </div>
+        </div>
+
+        <OrderItemsField
+          items={items}
+          onChange={setItems}
+          materials={materials}
+          onCreateMaterial={handleAddMaterialOption}
+          isAdmin={false}
+        />
+
+        <div className="flex items-center gap-2 px-4 py-3 text-sm bg-slate-100 border border-slate-200 rounded-xl text-slate-600">
+          <Lock className="w-4 h-4 shrink-0" />
+          <span>Total Harga Barang keseluruhan akan dihitung & diisi oleh Admin Konveksi setelah pengecekan.</span>
         </div>
 
         <div>
