@@ -45,7 +45,7 @@ export default function AdminLoginPage() {
       localStorage.setItem('ka_token', res.data.token);
       localStorage.setItem('ka_user', JSON.stringify(res.data.user));
       toast.success('Selamat datang kembali, Admin!');
-      navigate('/admin/dashboard');
+      navigate('/admin/pilih-menu');
     } catch (error) {
       toast.error(extractErrorMessage(error, 'Login gagal. Periksa email & password.'));
     } finally {

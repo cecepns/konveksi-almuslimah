@@ -94,6 +94,29 @@ const ensureOrderItemsTable = async () => {
     if (!colNames.includes('for_order')) {
       await pool.query('ALTER TABLE materials ADD COLUMN for_order TINYINT(1) NOT NULL DEFAULT 1');
     }
+
+    // Ensure product_categories table exists and is seeded
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS product_categories (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        name VARCHAR(120) NOT NULL UNIQUE,
+        description VARCHAR(255) DEFAULT NULL,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+      )
+    `);
+    const [[{ catCnt }]] = await pool.query('SELECT COUNT(*) AS catCnt FROM product_categories');
+    if (catCnt === 0) {
+      await pool.query(
+        `INSERT IGNORE INTO product_categories (name, description) VALUES
+        ('Seragam Sekolah', 'Seragam harian sekolah SD, SMP, SMA'),
+        ('Seragam Olahraga', 'Kaos dan training olahraga sekolah'),
+        ('Seragam Muslim', 'Busana muslim sekolah, madrasah, dan TPQ'),
+        ('Toga Wisuda', 'Toga wisuda anak & dewasa beserta tabung selongong'),
+        ('Pakaian Dinas', 'Seragam PDH/PDL organisasi dan instansi'),
+        ('Atribut & Medali', 'Medali, pin, topi/peci, dan atribut sekolah'),
+        ('Lainnya', 'Produk konveksi lainnya')`
+      );
+    }
   } catch (err) {
     console.error('Warning ensureOrderItemsTable:', err.message);
   }
@@ -633,6 +656,78 @@ app.delete('/api/uniform-types/:id', authenticateToken, async (req, res) => {
     res.json({ success: true, message: 'Jenis seragam berhasil dihapus.' });
   } catch (error) {
     res.status(500).json({ success: false, message: 'Gagal menghapus jenis seragam.', error: error.message });
+  }
+});
+
+// ==========================================
+// PRODUCT CATEGORIES ROUTES (Kategori Produk)
+// ==========================================
+app.get('/api/product-categories', async (req, res) => {
+  try {
+    const { page, limit, offset } = parsePagination(req.query);
+    const search = sanitizeText(req.query.search);
+    const allowedSort = ['id', 'name', 'created_at'];
+    const sortBy = allowedSort.includes(req.query.sortBy) ? req.query.sortBy : 'name';
+    const sortOrder = req.query.sortOrder === 'DESC' ? 'DESC' : 'ASC';
+
+    const conditions = [];
+    const params = [];
+    if (search) {
+      conditions.push('(name LIKE ? OR description LIKE ?)');
+      params.push(`%${search}%`, `%${search}%`);
+    }
+
+    const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
+    const [[{ total }]] = await pool.query(`SELECT COUNT(*) AS total FROM product_categories ${whereClause}`, params);
+    const [rows] = await pool.query(
+      `SELECT * FROM product_categories ${whereClause} ORDER BY ${sortBy} ${sortOrder} LIMIT ? OFFSET ?`,
+      [...params, limit, offset]
+    );
+
+    res.json(buildPaginationResponse(rows, page, limit, total));
+  } catch (error) {
+    res.status(500).json({ success: false, message: 'Gagal memuat kategori produk.', error: error.message });
+  }
+});
+
+app.post('/api/product-categories', authenticateToken, async (req, res) => {
+  try {
+    const name = sanitizeText(req.body.name);
+    const description = sanitizeText(req.body.description);
+    if (!name) {
+      return res.status(400).json({ success: false, message: 'Nama kategori wajib diisi.' });
+    }
+    const [result] = await pool.query('INSERT INTO product_categories (name, description) VALUES (?, ?)', [name, description]);
+    const [created] = await pool.query('SELECT * FROM product_categories WHERE id = ?', [result.insertId]);
+    res.status(201).json({ success: true, message: 'Kategori produk berhasil ditambahkan.', data: created[0] });
+  } catch (error) {
+    res.status(500).json({ success: false, message: 'Gagal menambahkan kategori produk.', error: error.message });
+  }
+});
+
+app.put('/api/product-categories/:id', authenticateToken, async (req, res) => {
+  try {
+    const id = parseInt(req.params.id, 10);
+    const name = sanitizeText(req.body.name);
+    const description = sanitizeText(req.body.description);
+    if (!name) {
+      return res.status(400).json({ success: false, message: 'Nama kategori wajib diisi.' });
+    }
+    await pool.query('UPDATE product_categories SET name = ?, description = ? WHERE id = ?', [name, description, id]);
+    const [updated] = await pool.query('SELECT * FROM product_categories WHERE id = ?', [id]);
+    res.json({ success: true, message: 'Kategori produk berhasil diperbarui.', data: updated[0] });
+  } catch (error) {
+    res.status(500).json({ success: false, message: 'Gagal memperbarui kategori produk.', error: error.message });
+  }
+});
+
+app.delete('/api/product-categories/:id', authenticateToken, async (req, res) => {
+  try {
+    const id = parseInt(req.params.id, 10);
+    await pool.query('DELETE FROM product_categories WHERE id = ?', [id]);
+    res.json({ success: true, message: 'Kategori produk berhasil dihapus.' });
+  } catch (error) {
+    res.status(500).json({ success: false, message: 'Gagal menghapus kategori produk.', error: error.message });
   }
 });
 

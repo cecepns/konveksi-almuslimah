@@ -15,6 +15,8 @@ import {
   ChevronLeft,
   ChevronRight,
   ExternalLink,
+  Tag,
+  ArrowLeftRight,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 
@@ -31,23 +33,32 @@ export default function AdminLayout() {
     }
   })();
 
+  const adminMode = localStorage.getItem('ka_admin_mode') || 'orders';
+  const isCatalogMode = adminMode === 'catalog';
+
   const handleLogout = () => {
     localStorage.removeItem('ka_token');
     localStorage.removeItem('ka_user');
+    localStorage.removeItem('ka_admin_mode');
     toast.success('Berhasil keluar dari panel admin.');
     navigate('/admin/login');
   };
 
-  const navItems = [
-    { to: '/admin/dashboard', label: 'Dashboard', icon: LayoutDashboard },
-    { to: '/admin/orders', label: 'Pesanan Pelanggan', icon: ClipboardList },
-    { to: '/admin/products', label: 'Produk Katalog', icon: ShoppingBag },
-    { to: '/admin/banners', label: 'Manajemen Banner', icon: ImageIcon },
-    { to: '/admin/materials', label: 'Jenis Bahan', icon: Layers },
-    { to: '/admin/uniform-types', label: 'Jenis Seragam', icon: Shirt },
-    { to: '/admin/reports', label: 'Laporan & Excel', icon: FileSpreadsheet },
-    { to: '/admin/settings', label: 'Pengaturan Toko', icon: Settings },
-  ];
+  const navItems = isCatalogMode
+    ? [
+        { to: '/admin/products', label: 'Produk Katalog', icon: ShoppingBag },
+        { to: '/admin/product-categories', label: 'Kategori Produk', icon: Tag },
+        { to: '/admin/materials', label: 'Jenis Bahan (Katalog)', icon: Layers },
+      ]
+    : [
+        { to: '/admin/dashboard', label: 'Dashboard', icon: LayoutDashboard },
+        { to: '/admin/orders', label: 'Pesanan Pelanggan', icon: ClipboardList },
+        { to: '/admin/materials', label: 'Jenis Bahan', icon: Layers },
+        { to: '/admin/uniform-types', label: 'Jenis Seragam', icon: Shirt },
+        { to: '/admin/banners', label: 'Manajemen Banner', icon: ImageIcon },
+        { to: '/admin/reports', label: 'Laporan & Excel', icon: FileSpreadsheet },
+        { to: '/admin/settings', label: 'Pengaturan Toko', icon: Settings },
+      ];
 
   const renderNavLinks = (isMobile = false) =>
     navItems.map(({ to, label, icon: Icon }) => (
@@ -78,10 +89,12 @@ export default function AdminLayout() {
         }`}
       >
         <div className="h-16 flex items-center justify-between px-4 border-b border-slate-100">
-          <Link to="/admin/dashboard" className="flex items-center gap-2.5 overflow-hidden">
+          <Link to={isCatalogMode ? '/admin/products' : '/admin/dashboard'} className="flex items-center gap-2.5 overflow-hidden">
             <img src="/logo.png" alt="Logo" className="h-9 w-auto shrink-0 object-contain" />
             {!sidebarCollapsed && (
-              <span className="font-extrabold text-sm text-brand-800 truncate">Almuslimah Admin</span>
+              <span className="font-extrabold text-sm text-brand-800 truncate">
+                {isCatalogMode ? 'Manage Katalog' : 'Manage Pesanan'}
+              </span>
             )}
           </Link>
           <button
@@ -97,6 +110,16 @@ export default function AdminLayout() {
         <nav className="flex-1 p-3 space-y-1.5 overflow-y-auto">{renderNavLinks(false)}</nav>
 
         <div className="p-3 border-t border-slate-100 space-y-1.5">
+          <Link
+            to="/admin/pilih-menu"
+            className={`flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold text-brand-700 bg-brand-50 hover:bg-brand-100 transition ${
+              sidebarCollapsed ? 'justify-center' : ''
+            }`}
+            title="Ganti Menu Admin"
+          >
+            <ArrowLeftRight className="w-5 h-5 shrink-0" />
+            {!sidebarCollapsed && <span>Ganti Mode Admin</span>}
+          </Link>
           <Link
             to="/"
             target="_blank"
@@ -150,6 +173,14 @@ export default function AdminLayout() {
           <nav className="flex-1 p-3 space-y-1.5 overflow-y-auto">{renderNavLinks(true)}</nav>
           <div className="p-3 border-t border-slate-100 space-y-1.5">
             <Link
+              to="/admin/pilih-menu"
+              onClick={() => setMobileMenuOpen(false)}
+              className="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold text-brand-700 bg-brand-50 hover:bg-brand-100"
+            >
+              <ArrowLeftRight className="w-5 h-5" />
+              <span>Ganti Mode Admin</span>
+            </Link>
+            <Link
               to="/"
               className="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100"
             >
@@ -181,7 +212,7 @@ export default function AdminLayout() {
               <Menu className="w-5 h-5" />
             </button>
             <h1 className="text-base sm:text-lg font-bold text-slate-800 truncate">
-              Panel Manajemen Konveksi Almuslimah
+              {isCatalogMode ? 'Manage Katalog Produk' : 'Manage Pesanan Pelanggan Tetap'}
             </h1>
           </div>
 

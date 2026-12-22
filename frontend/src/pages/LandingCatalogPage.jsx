@@ -39,6 +39,7 @@ export default function LandingCatalogPage({ settings }) {
   const [banners, setBanners] = useState([]);
   const [bannersLoading, setBannersLoading] = useState(true);
   const [products, setProducts] = useState([]);
+  const [categories, setCategories] = useState(PRODUCT_CATEGORIES);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState('');
@@ -59,6 +60,13 @@ export default function LandingCatalogPage({ settings }) {
       }
     };
     fetchBanners();
+    getRequest(API_ENDPOINTS.PRODUCT_CATEGORIES.LIST, { limit: 100 })
+      .then((res) => {
+        if (res.data && res.data.length > 0) {
+          setCategories(res.data.map((c) => ({ value: c.name, label: c.name })));
+        }
+      })
+      .catch(() => {});
   }, []);
 
   const fetchProducts = useCallback(async () => {
@@ -82,7 +90,7 @@ export default function LandingCatalogPage({ settings }) {
     fetchProducts();
   }, [fetchProducts]);
 
-  const categoryOptions = [{ value: '', label: 'Semua Kategori' }, ...PRODUCT_CATEGORIES];
+  const categoryOptions = [{ value: '', label: 'Semua Kategori' }, ...categories];
 
   return (
     <div className="space-y-14 pb-8">

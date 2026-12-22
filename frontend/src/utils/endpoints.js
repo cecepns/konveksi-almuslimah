@@ -26,6 +26,12 @@ export const API_ENDPOINTS = {
     UPDATE: (id) => `/uniform-types/${id}`,
     DELETE: (id) => `/uniform-types/${id}`,
   },
+  PRODUCT_CATEGORIES: {
+    LIST: '/product-categories',
+    CREATE: '/product-categories',
+    UPDATE: (id) => `/product-categories/${id}`,
+    DELETE: (id) => `/product-categories/${id}`,
+  },
   PRODUCTS: {
     LIST: '/products',
     DETAIL: (id) => `/products/${id}`,

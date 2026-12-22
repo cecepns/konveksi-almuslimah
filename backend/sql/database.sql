@@ -58,6 +58,14 @@ CREATE TABLE IF NOT EXISTS uniform_types (
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
+-- 4c. Master Product Categories (Kategori Produk)
+CREATE TABLE IF NOT EXISTS product_categories (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  name VARCHAR(120) NOT NULL UNIQUE,
+  description VARCHAR(255) DEFAULT NULL,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
 -- 5. Products (Katalog Produk Pelanggan Baru)
 CREATE TABLE IF NOT EXISTS products (
   id INT AUTO_INCREMENT PRIMARY KEY,
@@ -159,6 +167,17 @@ INSERT INTO uniform_types (name, description) VALUES
 ('Manasik Haji Anak', 'Perlengkapan pakaian manasik haji anak'),
 ('Jas Anak', 'Jas almamater dan jas formal anak'),
 ('Atribut & Lainnya', 'Medali, pin, topi/peci, dan atribut sekolah')
+ON DUPLICATE KEY UPDATE description = VALUES(description);
+
+-- Sample Product Categories
+INSERT INTO product_categories (name, description) VALUES
+('Seragam Sekolah', 'Seragam harian sekolah SD, SMP, SMA'),
+('Seragam Olahraga', 'Kaos dan training olahraga sekolah'),
+('Seragam Muslim', 'Busana muslim sekolah, madrasah, dan TPQ'),
+('Toga Wisuda', 'Toga wisuda anak & dewasa beserta tabung selongong'),
+('Pakaian Dinas', 'Seragam PDH/PDL organisasi dan instansi'),
+('Atribut & Medali', 'Medali, pin, topi/peci, dan atribut sekolah'),
+('Lainnya', 'Produk konveksi lainnya')
 ON DUPLICATE KEY UPDATE description = VALUES(description);
 
 -- Sample Products

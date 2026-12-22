@@ -10,6 +10,9 @@ import { confirmDeleteToast } from '@/components/ConfirmToast';
 import { TableSkeleton, EmptyState } from '@/components/LoadingSkeleton';
 
 export default function AdminMaterialsPage() {
+  const adminMode = localStorage.getItem('ka_admin_mode') || 'orders';
+  const isCatalogMode = adminMode === 'catalog';
+
   const [materials, setMaterials] = useState([]);
   const [loading, setLoading] = useState(true);
   const [page, setPage] = useState(1);
@@ -21,7 +24,12 @@ export default function AdminMaterialsPage() {
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState(null);
   const [saving, setSaving] = useState(false);
-  const [form, setForm] = useState({ name: '', description: '', for_catalog: true, for_order: true });
+  const [form, setForm] = useState({
+    name: '',
+    description: '',
+    for_catalog: true,
+    for_order: !isCatalogMode,
+  });
 
   const fetchMaterials = useCallback(async () => {
     setLoading(true);
@@ -30,6 +38,7 @@ export default function AdminMaterialsPage() {
         page,
         limit,
         search: debouncedSearch,
+        ...(isCatalogMode ? { for_catalog: 1 } : {}),
       });
       setMaterials(res.data || []);
       setPagination(res.pagination || { total: 0, totalPages: 1 });
@@ -95,7 +104,7 @@ export default function AdminMaterialsPage() {
           type="button"
           onClick={() => {
             setEditing(null);
-            setForm({ name: '', description: '', for_catalog: true, for_order: true });
+            setForm({ name: '', description: '', for_catalog: true, for_order: !isCatalogMode });
             setModalOpen(true);
           }}
           className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-brand-700 text-white text-sm font-bold hover:bg-brand-800 transition"

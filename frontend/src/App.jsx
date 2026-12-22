@@ -17,6 +17,8 @@ import AdminProductsPage from '@/pages/admin/AdminProductsPage';
 import AdminBannersPage from '@/pages/admin/AdminBannersPage';
 import AdminMaterialsPage from '@/pages/admin/AdminMaterialsPage';
 import AdminUniformTypesPage from '@/pages/admin/AdminUniformTypesPage';
+import AdminProductCategoriesPage from '@/pages/admin/AdminProductCategoriesPage';
+import AdminModeSelectPage from '@/pages/admin/AdminModeSelectPage';
 import AdminReportsPage from '@/pages/admin/AdminReportsPage';
 import AdminSettingsPage from '@/pages/admin/AdminSettingsPage';
 
@@ -41,12 +43,20 @@ function PublicLayout({ settings }) {
   );
 }
 
-function ProtectedRoute() {
+function RequireAuth({ children }) {
   const token = localStorage.getItem('ka_token');
   if (!token) {
     return <Navigate to="/admin/login" replace />;
   }
-  return <AdminLayout />;
+  return children;
+}
+
+function ProtectedRoute() {
+  return (
+    <RequireAuth>
+      <AdminLayout />
+    </RequireAuth>
+  );
 }
 
 export default function App() {
@@ -81,13 +91,22 @@ export default function App() {
 
         {/* Admin Auth */}
         <Route path="/admin/login" element={<AdminLoginPage />} />
+        <Route
+          path="/admin/pilih-menu"
+          element={
+            <RequireAuth>
+              <AdminModeSelectPage />
+            </RequireAuth>
+          }
+        />
 
         {/* Protected Admin Routes */}
         <Route element={<ProtectedRoute />}>
-          <Route path="/admin" element={<Navigate to="/admin/dashboard" replace />} />
+          <Route path="/admin" element={<Navigate to="/admin/pilih-menu" replace />} />
           <Route path="/admin/dashboard" element={<AdminDashboardPage />} />
           <Route path="/admin/orders" element={<AdminOrdersPage settings={settings} />} />
           <Route path="/admin/products" element={<AdminProductsPage />} />
+          <Route path="/admin/product-categories" element={<AdminProductCategoriesPage />} />
           <Route path="/admin/banners" element={<AdminBannersPage />} />
           <Route path="/admin/materials" element={<AdminMaterialsPage />} />
           <Route path="/admin/uniform-types" element={<AdminUniformTypesPage />} />

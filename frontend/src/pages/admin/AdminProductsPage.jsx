@@ -16,6 +16,7 @@ import { TableSkeleton, EmptyState } from '@/components/LoadingSkeleton';
 export default function AdminProductsPage() {
   const [products, setProducts] = useState([]);
   const [materials, setMaterials] = useState([]);
+  const [categories, setCategories] = useState(PRODUCT_CATEGORIES);
   const [loading, setLoading] = useState(true);
   const [page, setPage] = useState(1);
   const [limit, setLimit] = useState(10);
@@ -44,6 +45,13 @@ export default function AdminProductsPage() {
   useEffect(() => {
     getRequest(API_ENDPOINTS.MATERIALS.LIST, { limit: 100, for_catalog: 1 })
       .then((res) => setMaterials((res.data || []).map((m) => ({ value: m.name, label: m.name }))))
+      .catch(() => {});
+    getRequest(API_ENDPOINTS.PRODUCT_CATEGORIES.LIST, { limit: 100 })
+      .then((res) => {
+        if (res.data && res.data.length > 0) {
+          setCategories(res.data.map((c) => ({ value: c.name, label: c.name })));
+        }
+      })
       .catch(() => {});
   }, []);
 
@@ -152,7 +160,7 @@ export default function AdminProductsPage() {
     });
   };
 
-  const categoryFilterOptions = [{ value: '', label: 'Semua Kategori' }, ...PRODUCT_CATEGORIES];
+  const categoryFilterOptions = [{ value: '', label: 'Semua Kategori' }, ...categories];
 
   return (
     <div className="space-y-6">
@@ -311,7 +319,8 @@ export default function AdminProductsPage() {
             <div>
               <label className="block text-xs font-bold text-slate-700 mb-1">Kategori</label>
               <SelectDropdown
-                options={PRODUCT_CATEGORIES}
+                creatable
+                options={categories}
                 value={form.category}
                 onChange={(opt) => setForm({ ...form, category: opt ? opt.value : 'Seragam Sekolah' })}
               />
