@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useCallback } from 'react';
+import React, { useEffect, useState, useCallback, useMemo } from 'react';
 import toast from 'react-hot-toast';
 import ReactQuill from 'react-quill-new';
 import 'react-quill-new/dist/quill.snow.css';
@@ -6,6 +6,7 @@ import { Plus, Search, Edit3, Trash2, ShoppingBag, Loader2, Eye, EyeOff, Upload 
 import { API_ENDPOINTS } from '@/utils/endpoints';
 import { getRequest, uploadRequest, deleteRequest, extractErrorMessage } from '@/utils/request';
 import { compressImageFile } from '@/utils/compressImage';
+import { createAsyncMaterialLoader, createAsyncProductCategoryLoader } from '@/utils/asyncLoaders';
 import { formatRupiah, getImageUrl, PRODUCT_CATEGORIES } from '@/utils/formatters';
 import { useDebounce } from '@/hooks/useDebounce';
 import Modal from '@/components/Modal';
@@ -18,6 +19,9 @@ export default function AdminProductsPage() {
   const [products, setProducts] = useState([]);
   const [materials, setMaterials] = useState([]);
   const [categories, setCategories] = useState(PRODUCT_CATEGORIES);
+  const loadCatalogMaterialOptions = useMemo(() => createAsyncMaterialLoader({ for_catalog: 1 }), []);
+  const loadCategoryFilterOptions = useMemo(() => createAsyncProductCategoryLoader({ includeAll: true }), []);
+  const loadCategoryModalOptions = useMemo(() => createAsyncProductCategoryLoader({ includeAll: false }), []);
   const [loading, setLoading] = useState(true);
   const [page, setPage] = useState(1);
   const [limit, setLimit] = useState(10);
@@ -196,6 +200,8 @@ export default function AdminProductsPage() {
         </div>
         <SelectDropdown
           options={categoryFilterOptions}
+          loadOptions={loadCategoryFilterOptions}
+          defaultOptions={categoryFilterOptions}
           value={categoryFilter}
           onChange={(opt) => {
             setCategoryFilter(opt ? opt.value : '');
@@ -322,8 +328,20 @@ export default function AdminProductsPage() {
               <SelectDropdown
                 creatable
                 options={categories}
+                loadOptions={loadCategoryModalOptions}
+                defaultOptions={categories}
                 value={form.category}
                 onChange={(opt) => setForm({ ...form, category: opt ? opt.value : 'Seragam Sekolah' })}
+                onCreateOption={(inputValue) => {
+                  const clean = inputValue.trim();
+                  if (!clean) return;
+                  setCategories((prev) =>
+                    prev.some((c) => c.value.toLowerCase() === clean.toLowerCase())
+                      ? prev
+                      : [{ value: clean, label: clean }, ...prev]
+                  );
+                  setForm((prev) => ({ ...prev, category: clean }));
+                }}
               />
             </div>
 
@@ -332,9 +350,21 @@ export default function AdminProductsPage() {
               <SelectDropdown
                 creatable
                 options={materials}
+                loadOptions={loadCatalogMaterialOptions}
+                defaultOptions={materials.length > 0 ? materials : true}
                 value={form.material}
                 onChange={(opt) => setForm({ ...form, material: opt ? opt.value : '' })}
-                placeholder="Pilih atau ketik bahan..."
+                onCreateOption={(inputValue) => {
+                  const clean = inputValue.trim();
+                  if (!clean) return;
+                  setMaterials((prev) =>
+                    prev.some((m) => m.value.toLowerCase() === clean.toLowerCase())
+                      ? prev
+                      : [{ value: clean, label: clean }, ...prev]
+                  );
+                  setForm((prev) => ({ ...prev, material: clean }));
+                }}
+                placeholder="Ketik untuk cari atau pilih bahan..."
               />
             </div>
 

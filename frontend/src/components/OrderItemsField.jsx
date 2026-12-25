@@ -1,7 +1,8 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { Plus, Trash2, Lock } from 'lucide-react';
 import SelectDropdown from './SelectDropdown';
 import { UNIFORM_TYPE_OPTIONS, formatRupiah } from '@/utils/formatters';
+import { createAsyncMaterialLoader, createAsyncUniformTypeLoader } from '@/utils/asyncLoaders';
 
 export const createEmptyOrderItem = () => ({
   id: `${Date.now()}-${Math.random()}`,
@@ -20,6 +21,9 @@ export default function OrderItemsField({
   onCreateUniformType,
   isAdmin = false,
 }) {
+  const loadMaterialOptions = useMemo(() => createAsyncMaterialLoader({ for_order: 1 }), []);
+  const loadUniformTypeOptions = useMemo(() => createAsyncUniformTypeLoader(), []);
+
   const updateItem = (index, patch) => {
     const updated = items.map((item, idx) => (idx === index ? { ...item, ...patch } : item));
     onChange(updated);
@@ -87,6 +91,8 @@ export default function OrderItemsField({
                   <SelectDropdown
                     creatable
                     options={uniformTypes.length > 0 ? uniformTypes : UNIFORM_TYPE_OPTIONS}
+                    loadOptions={loadUniformTypeOptions}
+                    defaultOptions={uniformTypes.length > 0 ? uniformTypes : true}
                     value={item.uniform_type}
                     onChange={(opt) => updateItem(index, { uniform_type: opt ? opt.value : '' })}
                     onCreateOption={(inputValue) => {
@@ -95,7 +101,7 @@ export default function OrderItemsField({
                       if (onCreateUniformType) onCreateUniformType(clean);
                       updateItem(index, { uniform_type: clean });
                     }}
-                    placeholder="Pilih jenis seragam..."
+                    placeholder="Cari atau pilih jenis seragam..."
                   />
                 </div>
 
@@ -107,6 +113,8 @@ export default function OrderItemsField({
                     isMulti
                     creatable
                     options={materials}
+                    loadOptions={loadMaterialOptions}
+                    defaultOptions={materials.length > 0 ? materials : true}
                     value={item.materials}
                     onChange={(opts) =>
                       updateItem(index, {
@@ -121,7 +129,7 @@ export default function OrderItemsField({
                         updateItem(index, { materials: [...item.materials, clean] });
                       }
                     }}
-                    placeholder="Pilih atau ketik bahan..."
+                    placeholder="Ketik untuk cari atau pilih bahan..."
                   />
                 </div>
 

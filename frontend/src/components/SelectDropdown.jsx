@@ -1,6 +1,8 @@
 import React from 'react';
 import Select from 'react-select';
 import CreatableSelect from 'react-select/creatable';
+import AsyncSelect from 'react-select/async';
+import AsyncCreatableSelect from 'react-select/async-creatable';
 
 const customStyles = {
   control: (base, state) => ({
@@ -60,10 +62,19 @@ export default function SelectDropdown({
   isDisabled = false,
   isMulti = false,
   creatable = false,
+  loadOptions,
+  defaultOptions = true,
   onCreateOption,
   className = '',
 }) {
-  const Component = creatable ? CreatableSelect : Select;
+  const isAsync = typeof loadOptions === 'function';
+  const Component = isAsync
+    ? creatable
+      ? AsyncCreatableSelect
+      : AsyncSelect
+    : creatable
+    ? CreatableSelect
+    : Select;
 
   const selectedOption = isMulti
     ? (Array.isArray(value) ? value : []).map((v) =>
@@ -78,7 +89,7 @@ export default function SelectDropdown({
   return (
     <Component
       className={className}
-      options={options}
+      {...(isAsync ? { loadOptions, defaultOptions, cacheOptions: false, filterOption: null } : { options })}
       value={selectedOption}
       onChange={onChange}
       placeholder={placeholder}
@@ -88,11 +99,12 @@ export default function SelectDropdown({
       isMulti={isMulti}
       styles={customStyles}
       menuPortalTarget={typeof document !== 'undefined' ? document.body : null}
+      loadingMessage={() => 'Memuat data dari server...'}
       {...(creatable
         ? {
             createOptionPosition: 'first',
             onCreateOption,
-            formatCreateLabel: (inputValue) => `+ Tambah bahan "${inputValue}"`,
+            formatCreateLabel: (inputValue) => `+ Tambah "${inputValue}"`,
           }
         : {})}
       noOptionsMessage={() => 'Data tidak ditemukan'}

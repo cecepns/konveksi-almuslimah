@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useCallback, useRef } from 'react';
+import React, { useEffect, useState, useCallback, useRef, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { Swiper, SwiperSlide } from 'swiper/react';
 import { Autoplay, Navigation, Pagination as SwiperPagination } from 'swiper/modules';
@@ -20,6 +20,7 @@ import { getRequest } from '@/utils/request';
 import { buildWhatsAppUrl, formatRupiah, getImageUrl, PRODUCT_CATEGORIES } from '@/utils/formatters';
 import { useDebounce } from '@/hooks/useDebounce';
 import SelectDropdown from '@/components/SelectDropdown';
+import { createAsyncProductCategoryLoader } from '@/utils/asyncLoaders';
 import { CardSkeleton, EmptyState } from '@/components/LoadingSkeleton';
 
 const UNIFORM_SERVICES = [
@@ -46,6 +47,7 @@ export default function LandingCatalogPage({ settings }) {
   const debouncedSearch = useDebounce(search, 350);
   const prevRef = useRef(null);
   const nextRef = useRef(null);
+  const loadCategoryOptions = useMemo(() => createAsyncProductCategoryLoader({ includeAll: true }), []);
 
   useEffect(() => {
     const fetchBanners = async () => {
@@ -287,6 +289,8 @@ export default function LandingCatalogPage({ settings }) {
             <div className="sm:w-56">
               <SelectDropdown
                 options={categoryOptions}
+                loadOptions={loadCategoryOptions}
+                defaultOptions={categoryOptions}
                 value={category}
                 onChange={(opt) => setCategory(opt ? opt.value : '')}
                 placeholder="Semua Kategori"
